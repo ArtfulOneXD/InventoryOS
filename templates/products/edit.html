@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% load cloudinary %}
+
+{% block title %}{{ product.title }} — InventoryOS{% endblock %}
+{% block nav_products %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="{% url 'dashboard:product_list' %}" class="text-muted small text-decoration-none">← Products</a>
+        <h1 class="h4 mb-0 fw-semibold mt-1">{{ product.title }}</h1>
+    </div>
+    <code class="text-muted small">{{ product.sku }}</code>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    <div class="row g-4">
+
+        {# ── Left column ── #}
+        <div class="col-lg-8">
+
+            {# Basic info #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Basic Info</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Title <span class="text-danger">*</span></label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-medium">Category</label>
+                            {{ form.category }}
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-medium">Status</label>
+                            {{ form.status }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# Image #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Image</h2>
+
+                    {% if product.image %}
+                    <div class="mb-3">
+                        {% cloudinary product.image width=200 height=200 crop="fill" class="rounded" %}
+                        <p class="text-muted small mt-2 mb-0">
+                            Upload a new image below to replace this one.
+                        </p>
+                    </div>
+                    {% endif %}
+
+                    {{ form.image_upload }}
+                    <div class="form-text">
+                        Saved to <code>Assets / {{ product.category.name|default:"Uncategorized" }} / {{ product.title }}</code>
+                    </div>
+                    {% if form.image_upload.errors %}
+                        <div class="text-danger small mt-1">{{ form.image_upload.errors.0 }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# Details #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Details</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Materials</label>
+                        {{ form.materials }}
+                        <div class="form-text">{{ form.materials.help_text }}</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Size Details</label>
+                        {{ form.size_details }}
+                        <div class="form-text">{{ form.size_details.help_text }}</div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-medium">Description</label>
+                        {{ form.description }}
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        {# ── Right column ── #}
+        <div class="col-lg-4">
+
+            {# Pricing #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Pricing</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Price <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            {{ form.price }}
+                        </div>
+                        {% if form.price.errors %}
+                            <div class="text-danger small mt-1">{{ form.price.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-medium">{{ form.cost.label }}</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            {{ form.cost }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# Inventory #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Inventory</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ form.quantity.label }}</label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}
+                            <div class="text-danger small mt-1">{{ form.quantity.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-medium">{{ form.low_stock_threshold.label }}</label>
+                        {{ form.low_stock_threshold }}
+                    </div>
+                </div>
+            </div>
+
+            {# Organisation #}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Organisation</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ form.supplier.label }}</label>
+                        {{ form.supplier }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">SKU <span class="text-danger">*</span></label>
+                        {{ form.sku }}
+                        {% if form.sku.errors %}
+                            <div class="text-danger small mt-1">{{ form.sku.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ form.barcode.label }}</label>
+                        {{ form.barcode }}
+                    </div>
+
+                    <div class="form-check">
+                        {{ form.is_one_of_a_kind }}
+                        <label class="form-check-label">{{ form.is_one_of_a_kind.label }}</label>
+                    </div>
+                </div>
+            </div>
+
+            {# Actions #}
+            <div class="d-grid gap-2">
+                <button type="submit" name="_action" value="save" class="btn btn-dark">
+                    Save Changes
+                </button>
+
+                {% if product.status != "ARCHIVED" %}
+                <button type="submit" name="_action" value="archive"
+                        class="btn btn-outline-danger"
+                        onclick="return confirm('Archive {{ product.title }}? It will be hidden from active listings.')">
+                    Archive Product
+                </button>
+                {% else %}
+                <button type="submit" name="_action" value="restore" class="btn btn-outline-success">
+                    Restore to Draft
+                </button>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+
+</form>
+{% endblock %}

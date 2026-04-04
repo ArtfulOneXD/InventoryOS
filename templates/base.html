@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}InventoryOS{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;1,14..32,400&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* ── Tokens ─────────────────────────────────────────────────────────── */
+        :root {
+            --page:      #faf9f7;
+            --card:      #ffffff;
+            --border:    #e8e3dc;
+            --border-s:  #f0ece6;
+            --text:      #1c1917;
+            --muted:     #78716c;
+            --faint:     #a8a29e;
+            --nav-bg:    #1c1917;
+            --radius:    10px;
+            --radius-sm: 7px;
+        }
+
+        /* ── Base ───────────────────────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 0.9375rem;
+            background-color: var(--page);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ── Navbar ─────────────────────────────────────────────────────────── */
+        .navbar {
+            background-color: var(--nav-bg) !important;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding-top: 0.625rem;
+            padding-bottom: 0.625rem;
+        }
+
+        .navbar-brand {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+            color: #ffffff !important;
+        }
+
+        .navbar-nav .nav-link {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: rgba(255,255,255,0.55) !important;
+            padding: 0.35rem 0.7rem !important;
+            border-radius: 6px;
+            transition: color 0.12s, background-color 0.12s;
+        }
+
+        .navbar-nav .nav-link:hover {
+            color: rgba(255,255,255,0.88) !important;
+            background-color: rgba(255,255,255,0.07);
+        }
+
+        .navbar-nav .nav-link.active {
+            color: #ffffff !important;
+            background-color: rgba(255,255,255,0.11);
+        }
+
+        .navbar .text-white-50 {
+            color: rgba(255,255,255,0.38) !important;
+            font-size: 0.8125rem;
+        }
+
+        .navbar .btn-outline-light {
+            border-color: rgba(255,255,255,0.18);
+            color: rgba(255,255,255,0.65);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            padding: 0.3rem 0.75rem;
+        }
+
+        .navbar .btn-outline-light:hover {
+            background-color: rgba(255,255,255,0.09);
+            border-color: rgba(255,255,255,0.28);
+            color: #ffffff;
+        }
+
+        /* ── Cards ──────────────────────────────────────────────────────────── */
+        .card {
+            border-radius: var(--radius) !important;
+            border: 1px solid var(--border) !important;
+            background-color: var(--card);
+        }
+
+        .card.shadow-sm,
+        .shadow-sm {
+            box-shadow: 0 1px 3px rgba(28,25,23,0.05), 0 1px 2px rgba(28,25,23,0.04) !important;
+        }
+
+        /* ── Tables ─────────────────────────────────────────────────────────── */
+        .table {
+            --bs-table-bg: transparent;
+            --bs-table-hover-bg: var(--page);
+            --bs-table-striped-bg: transparent;
+            margin-bottom: 0;
+        }
+
+        .table-light {
+            --bs-table-bg: var(--card);
+        }
+
+        .table thead th {
+            font-size: 0.6875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--faint);
+            border-bottom: 1px solid var(--border) !important;
+            padding-top: 0.9rem;
+            padding-bottom: 0.9rem;
+            white-space: nowrap;
+            background-color: var(--card);
+        }
+
+        .table td {
+            border-bottom: 1px solid var(--border-s) !important;
+            color: var(--text);
+            padding-top: 0.75rem;
+            padding-bottom: 0.75rem;
+        }
+
+        .table tbody tr:last-child td {
+            border-bottom: none !important;
+        }
+
+        .table-hover tbody tr:hover td {
+            background-color: var(--page);
+        }
+
+        /* ── Badges ─────────────────────────────────────────────────────────── */
+        .badge {
+            font-size: 0.6875rem;
+            font-weight: 500;
+            border-radius: 5px;
+            padding: 0.3em 0.55em;
+            letter-spacing: 0.01em;
+        }
+
+        /* ── Buttons ────────────────────────────────────────────────────────── */
+        .btn {
+            font-size: 0.875rem;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            transition: all 0.12s;
+            letter-spacing: -0.1px;
+        }
+
+        .btn-dark {
+            background-color: var(--text);
+            border-color: var(--text);
+        }
+
+        .btn-dark:hover {
+            background-color: #2d2926;
+            border-color: #2d2926;
+        }
+
+        .btn-outline-secondary {
+            border-color: var(--border);
+            color: var(--muted);
+            background-color: transparent;
+        }
+
+        .btn-outline-secondary:hover {
+            background-color: var(--border-s);
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        .btn-outline-danger {
+            border-radius: var(--radius-sm);
+        }
+
+        .btn-outline-success {
+            border-radius: var(--radius-sm);
+        }
+
+        .btn-sm {
+            font-size: 0.8125rem;
+            border-radius: 6px;
+        }
+
+        /* ── Forms ──────────────────────────────────────────────────────────── */
+        .form-control,
+        .form-select {
+            border-radius: var(--radius-sm);
+            border-color: var(--border);
+            background-color: #ffffff;
+            color: var(--text);
+            font-size: 0.9375rem;
+            font-family: inherit;
+            transition: border-color 0.12s, box-shadow 0.12s;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: #a8a29e;
+            box-shadow: 0 0 0 3px rgba(168,162,158,0.18);
+        }
+
+        .form-control::placeholder {
+            color: var(--faint);
+        }
+
+        .form-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text);
+            margin-bottom: 0.375rem;
+        }
+
+        .form-text {
+            color: var(--faint);
+            font-size: 0.8rem;
+        }
+
+        .form-check-input:checked {
+            background-color: var(--text);
+            border-color: var(--text);
+        }
+
+        .form-check-label {
+            font-size: 0.9rem;
+        }
+
+        .input-group-text {
+            border-color: var(--border);
+            background-color: var(--page);
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .input-group > .form-control {
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0 !important;
+        }
+
+        .input-group > .input-group-text:first-child {
+            border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+        }
+
+        /* ── Alerts ─────────────────────────────────────────────────────────── */
+        .alert {
+            border-radius: var(--radius);
+            font-size: 0.875rem;
+            border-width: 1px;
+        }
+
+        /* ── Headings ───────────────────────────────────────────────────────── */
+        .h4, h1.h4 {
+            font-size: 1.0625rem;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        .h6, h2.h6 {
+            font-size: 0.6875rem;
+            letter-spacing: 0.07em;
+        }
+
+        /* ── Code ───────────────────────────────────────────────────────────── */
+        code {
+            font-size: 0.79rem;
+            color: var(--muted);
+            background-color: var(--border-s);
+            padding: 0.15em 0.45em;
+            border-radius: 4px;
+        }
+
+        /* ── Misc ───────────────────────────────────────────────────────────── */
+        a.text-muted {
+            color: var(--muted) !important;
+            text-decoration: none;
+        }
+
+        a.text-muted:hover {
+            color: var(--text) !important;
+        }
+
+        .text-muted {
+            color: var(--muted) !important;
+        }
+
+        .display-6 {
+            font-size: 2rem;
+            letter-spacing: -0.5px;
+        }
+
+        .border-start.border-warning { border-color: #f59e0b !important; }
+        .border-start.border-danger  { border-color: #ef4444 !important; }
+
+        /* card with left accent border */
+        .card.border-start {
+            border-left-width: 3px !important;
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'dashboard:home' %}">InventoryOS</a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1">
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_dashboard %}{% endblock %}" href="{% url 'dashboard:home' %}">Dashboard</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_products %}{% endblock %}" href="{% url 'dashboard:product_list' %}">Products</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_low_stock %}{% endblock %}" href="{% url 'dashboard:low_stock' %}">Low Stock</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_record_sale %}{% endblock %}" href="{% url 'dashboard:record_sale' %}">Record Sale</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_users %}{% endblock %}" href="{% url 'dashboard:user_list' %}">Users</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% block nav_orders %}{% endblock %}" href="{% url 'dashboard:order_list' %}">Orders</a>
+                </li>
+            </ul>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-white-50 small">{{ request.user.username }}</span>
+                <form method="post" action="/logout/" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-light">Sign out</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+{% if messages %}
+<div class="container mt-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show mb-2" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<main class="container py-4">
+    {% block content %}{% endblock %}
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,53 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Order {{ order.order_number }} — Lora's Treasures{% endblock %}
+
+{% block content %}
+<section style="padding:3rem 0 5rem;">
+<div class="container" style="max-width:640px;">
+
+    <p class="section-label">Order Confirmation</p>
+    <h1 style="font-family:'Cormorant Garamond',Georgia,serif; font-size:2rem; font-weight:500; color:#1c1917; margin-bottom:0.25rem;">{{ order.order_number }}</h1>
+    <p style="color:#78716c; margin-bottom:2rem;">Placed {{ order.created_at|date:"F j, Y" }}</p>
+
+    {# Status #}
+    <div style="margin-bottom:1.5rem;">
+        {% if order.status == "paid" %}
+            <span style="background:#f0fdf4; color:#16a34a; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Payment Confirmed</span>
+        {% elif order.status == "pending_payment" %}
+            <span style="background:#fffbeb; color:#d97706; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Awaiting Payment</span>
+        {% elif order.status == "fulfilled" %}
+            <span style="background:#f0f9ff; color:#0369a1; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Fulfilled</span>
+        {% else %}
+            <span style="background:#f5f5f5; color:#78716c; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">{{ order.get_status_display }}</span>
+        {% endif %}
+    </div>
+
+    {# Items #}
+    <div style="background:#fff; border:1px solid #e8e3dc; border-radius:12px; padding:1.5rem; margin-bottom:1.5rem;">
+        <p class="section-label">Items</p>
+        {% for item in order.items.all %}
+        <div style="display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid #f0ece6; font-size:0.9375rem;">
+            <span style="font-weight:500; color:#1c1917;">{{ item.title_snapshot }}</span>
+            <span style="color:#78716c;">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+        </div>
+        {% endfor %}
+        <div style="display:flex; justify-content:space-between; font-size:1rem; font-weight:700; color:#1c1917; padding-top:1rem; margin-top:0.5rem; border-top:1px solid #e8e3dc;">
+            <span>Total</span><span>${{ order.subtotal }}</span>
+        </div>
+    </div>
+
+    {# Customer info #}
+    <div style="background:#fff; border:1px solid #e8e3dc; border-radius:12px; padding:1.5rem; margin-bottom:2rem;">
+        <p class="section-label">Shipping To</p>
+        <p style="color:#1c1917; margin-bottom:0.25rem; font-weight:500;">{{ order.customer_full_name }}</p>
+        <p style="color:#78716c; font-size:0.9rem; margin-bottom:0.1rem;">{{ order.shipping_address_line1 }}</p>
+        {% if order.shipping_address_line2 %}<p style="color:#78716c; font-size:0.9rem; margin-bottom:0.1rem;">{{ order.shipping_address_line2 }}</p>{% endif %}
+        <p style="color:#78716c; font-size:0.9rem;">{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}, {{ order.shipping_country }}</p>
+    </div>
+
+    <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft">Back to Shop</a>
+
+</div>
+</section>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load cloudinary %}
+
+{% block title %}Products — InventoryOS{% endblock %}
+{% block nav_products %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Products</h1>
+    <a href="{% url 'dashboard:product_add' %}" class="btn btn-dark btn-sm">+ Add Product</a>
+</div>
+
+{# Search and filters #}
+<form method="get" class="row g-2 mb-4">
+    <div class="col-12 col-md-5">
+        <input
+            type="text"
+            name="q"
+            value="{{ search }}"
+            class="form-control"
+            placeholder="Search by title or SKU…"
+        >
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if cat.id|stringformat:"s" == category_filter %}selected{% endif %}>
+                {{ cat.name }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="status" class="form-select">
+            <option value="">All Statuses</option>
+            <option value="ACTIVE"   {% if status_filter == "ACTIVE"   %}selected{% endif %}>Active</option>
+            <option value="DRAFT"    {% if status_filter == "DRAFT"    %}selected{% endif %}>Draft</option>
+            <option value="ARCHIVED" {% if status_filter == "ARCHIVED" %}selected{% endif %}>Archived</option>
+            <option value="sold_out" {% if status_filter == "sold_out" %}selected{% endif %}>Sold Out</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-secondary flex-grow-1">Filter</button>
+        {% if search or category_filter or status_filter %}
+        <a href="{% url 'dashboard:product_list' %}" class="btn btn-outline-danger" title="Clear filters">✕</a>
+        {% endif %}
+    </div>
+</form>
+
+{# Result count #}
+<p class="text-muted small mb-2">{{ products|length }} product{{ products|length|pluralize }} found</p>
+
+{# Product table #}
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3" style="width: 72px;"></th>
+                    <th>Title</th>
+                    <th>SKU</th>
+                    <th>Category</th>
+                    <th class="text-end">Qty</th>
+                    <th class="text-end">Price</th>
+                    <th>Status</th>
+                    <th class="pe-3"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr>
+                    <td class="ps-3">
+                        {% if product.image %}
+                            {% cloudinary product.image width=60 height=60 crop="fill" class="rounded" %}
+                        {% else %}
+                            <div class="bg-light border rounded d-flex align-items-center justify-content-center text-muted"
+                                 style="width:60px; height:60px; font-size:0.7rem;">
+                                No img
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td class="fw-medium">{{ product.title }}</td>
+                    <td><code class="text-muted small">{{ product.sku }}</code></td>
+                    <td class="text-muted">{{ product.category.name|default:"—" }}</td>
+                    <td class="text-end">
+                        {% with qty=product.inventory_item.quantity_available %}
+                            {% if qty == 0 %}
+                                <span class="text-danger fw-semibold">0</span>
+                            {% elif product.inventory_item.is_low_stock %}
+                                <span class="text-warning fw-semibold">{{ qty }}</span>
+                            {% else %}
+                                {{ qty }}
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td class="text-end">
+                        {% if product.price %}${{ product.price }}{% else %}<span class="text-muted">—</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if product.status == "ACTIVE" %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+                        {% elif product.status == "DRAFT" %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Draft</span>
+                        {% elif product.status == "ARCHIVED" %}
+                            <span class="badge bg-dark-subtle text-dark-emphasis">Archived</span>
+                        {% endif %}
+                    </td>
+                    <td class="pe-3 text-end">
+                        <a href="{% url 'dashboard:product_edit' product.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-5">
+                        No products match your filters.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

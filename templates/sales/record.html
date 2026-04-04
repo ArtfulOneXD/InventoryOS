@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Record Sale — InventoryOS{% endblock %}
+{% block nav_record_sale %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+    .channel-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+    .channel-group input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+
+    .channel-group label {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.45rem 1rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 20px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #78716c;
+        cursor: pointer;
+        transition: all 0.12s;
+        background: #fff;
+        user-select: none;
+    }
+
+    .channel-group input[type=radio]:checked + label {
+        background-color: #1c1917;
+        border-color: #1c1917;
+        color: #ffffff;
+    }
+
+    .channel-group label:hover {
+        border-color: #a8a29e;
+        color: #1c1917;
+    }
+
+    .channel-group input[type=radio]:checked + label:hover {
+        background-color: #2d2926;
+        color: #ffffff;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Record Sale</h1>
+</div>
+
+<div class="row justify-content-center">
+<div class="col-lg-6">
+
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+            <label class="form-label">Product <span class="text-danger">*</span></label>
+            {{ form.product }}
+            {% if form.product.errors %}
+                <div class="text-danger small mt-1">{{ form.product.errors.0 }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+            <label class="form-label">Quantity Sold <span class="text-danger">*</span></label>
+            {{ form.quantity }}
+            {% if form.quantity.errors %}
+                <div class="alert alert-danger py-2 mt-2 mb-0" style="border-radius:8px; font-size:0.875rem;">
+                    {{ form.quantity.errors.0 }}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+            <label class="form-label mb-3">Sold via <span class="text-danger">*</span></label>
+            <div class="channel-group">
+                {% for value, label in form.sale_channel.field.choices %}
+                <div>
+                    <input
+                        type="radio"
+                        name="{{ form.sale_channel.html_name }}"
+                        id="channel_{{ value }}"
+                        value="{{ value }}"
+                        {% if form.sale_channel.value == value or not form.sale_channel.value and forloop.first %}checked{% endif %}
+                    >
+                    <label for="channel_{{ value }}">{{ label }}</label>
+                </div>
+                {% endfor %}
+            </div>
+            {% if form.sale_channel.errors %}
+                <div class="text-danger small mt-2">{{ form.sale_channel.errors.0 }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <label class="form-label">{{ form.note.label }}</label>
+            {{ form.note }}
+        </div>
+    </div>
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-dark btn-lg">Record Sale</button>
+    </div>
+
+</form>
+
+</div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "storefront/base.html" %}
+{% load cloudinary %}
+
+{% block title %}Shop — Lora's Treasures{% endblock %}
+{% block nav_shop %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+    .shop-header {
+        padding: 3rem 0 2rem;
+        border-bottom: 1px solid #e8e3dc;
+        background: #fff;
+    }
+
+    .shop-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 2.25rem;
+        font-weight: 500;
+        letter-spacing: -0.3px;
+        color: #1c1917;
+        margin-bottom: 1.25rem;
+    }
+
+    .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .cat-pill {
+        display: inline-block;
+        padding: 0.35rem 0.9rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 20px;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: #78716c;
+        background: #fff;
+        text-decoration: none;
+        transition: all 0.12s;
+    }
+
+    .cat-pill:hover {
+        border-color: #a8a29e;
+        color: #1c1917;
+    }
+
+    .cat-pill.active {
+        background-color: #1c1917;
+        border-color: #1c1917;
+        color: #fff;
+    }
+
+    .search-wrap {
+        position: relative;
+    }
+
+    .search-wrap input {
+        padding-left: 2.25rem;
+    }
+
+    .search-icon {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #a8a29e;
+        pointer-events: none;
+        font-size: 0.875rem;
+    }
+
+    .results-meta {
+        font-size: 0.8125rem;
+        color: #a8a29e;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<section class="shop-header">
+    <div class="container">
+        <h1 class="shop-title">Shop</h1>
+
+        <form method="get" class="filter-bar">
+            {# Category pills #}
+            <a href="{% url 'storefront:shop' %}{% if search %}?search={{ search }}{% endif %}"
+               class="cat-pill {% if not category_slug %}active{% endif %}">All</a>
+            {% for cat in categories %}
+            <a href="?category={{ cat.slug }}{% if search %}&search={{ search }}{% endif %}"
+               class="cat-pill {% if cat.slug == category_slug %}active{% endif %}">{{ cat.name }}</a>
+            {% endfor %}
+
+            {# Search #}
+            <div class="search-wrap ms-auto" style="min-width:200px; max-width:280px; flex:1;">
+                <span class="search-icon">⌕</span>
+                <input
+                    type="text"
+                    name="search"
+                    value="{{ search }}"
+                    class="sf-input"
+                    placeholder="Search…"
+                    {% if category_slug %}
+                    form="search-form"
+                    {% endif %}
+                >
+                {% if category_slug %}
+                <input type="hidden" name="category" value="{{ category_slug }}">
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="container" style="padding-top: 2rem; padding-bottom: 4rem;">
+
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <p class="results-meta mb-0">
+            {{ products|length }} item{{ products|length|pluralize }}
+            {% if search %} for "<strong>{{ search }}</strong>"{% endif %}
+            {% if category_slug %} in <strong>{{ category_slug }}</strong>{% endif %}
+        </p>
+        {% if search or category_slug %}
+        <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft" style="padding:0.3rem 0.875rem; font-size:0.8125rem;">Clear</a>
+        {% endif %}
+    </div>
+
+    {% if products %}
+    <div class="row g-3">
+        {% for product in products %}
+        <div class="col-6 col-md-4 col-lg-3">
+            <a href="{% url 'storefront:product_detail' product.slug %}" class="product-card">
+                <div class="img-wrap">
+                    {% if product.image %}
+                        {% cloudinary product.image width=400 height=400 crop="fill" quality="auto" fetch_format="auto" class="d-block" %}
+                    {% else %}
+                        <div class="img-placeholder">No image</div>
+                    {% endif %}
+                    {% if product.is_sold_out %}
+                        <span class="badge-sold-out">Sold Out</span>
+                    {% elif product.is_low_stock %}
+                        <span class="badge-low-stock">Low Stock</span>
+                    {% endif %}
+                </div>
+                <div class="card-info">
+                    <p class="card-cat">{{ product.category.name|default:"" }}</p>
+                    <p class="card-title">{{ product.title }}</p>
+                    <p class="card-price">${{ product.price }}</p>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <p style="color:#a8a29e; font-size:0.9375rem;">No products found.</p>
+        <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft mt-2">View all products</a>
+    </div>
+    {% endif %}
+
+</section>
+
+{% endblock %}

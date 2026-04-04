@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}{{ order.order_number }} — InventoryOS{% endblock %}
+{% block nav_orders %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="{% url 'dashboard:order_list' %}" class="text-muted small text-decoration-none">← Orders</a>
+        <h1 class="h4 mb-0 fw-semibold mt-1">{{ order.order_number }}</h1>
+    </div>
+    <div>
+        {% if order.status == "paid" %}
+            <span class="badge bg-success-subtle text-success-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Paid</span>
+        {% elif order.status == "pending_payment" %}
+            <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Pending Payment</span>
+        {% elif order.status == "fulfilled" %}
+            <span class="badge bg-info-subtle text-info-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Fulfilled</span>
+        {% elif order.status == "cancelled" %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Cancelled</span>
+        {% elif order.status == "failed" %}
+            <span class="badge bg-danger-subtle text-danger-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Failed</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+
+    {# ── Left: items + payment ── #}
+    <div class="col-lg-8">
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Items</h2>
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-0">Product</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="pe-0 text-end">Line Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order.items.all %}
+                        <tr>
+                            <td class="ps-0">
+                                <span class="fw-medium">{{ item.title_snapshot }}</span>
+                                {% if item.product %}
+                                <br><a href="{% url 'dashboard:product_edit' item.product.pk %}" class="text-muted small text-decoration-none">{{ item.product.sku }}</a>
+                                {% else %}
+                                <br><span class="text-muted small">Product removed</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">{{ item.quantity }}</td>
+                            <td class="text-end text-muted">${{ item.price_snapshot }}</td>
+                            <td class="pe-0 text-end fw-medium">${{ item.line_total }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="ps-0 text-end fw-semibold">Subtotal</td>
+                            <td class="pe-0 text-end fw-bold">${{ order.subtotal }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Payment References</h2>
+                <dl class="row mb-0" style="font-size:0.875rem;">
+                    <dt class="col-sm-4 text-muted fw-normal">Provider</dt>
+                    <dd class="col-sm-8">{{ order.payment_provider }}</dd>
+
+                    <dt class="col-sm-4 text-muted fw-normal">Square Order ID</dt>
+                    <dd class="col-sm-8"><code>{{ order.square_order_id|default:"—" }}</code></dd>
+
+                    <dt class="col-sm-4 text-muted fw-normal">Square Payment ID</dt>
+                    <dd class="col-sm-8"><code>{{ order.square_payment_id|default:"—" }}</code></dd>
+                </dl>
+            </div>
+        </div>
+
+    </div>
+
+    {# ── Right: customer + shipping ── #}
+    <div class="col-lg-4">
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Customer</h2>
+                <p class="fw-medium mb-1">{{ order.customer_full_name }}</p>
+                <p class="text-muted small mb-1">{{ order.customer_email }}</p>
+                {% if order.customer_phone %}
+                <p class="text-muted small mb-0">{{ order.customer_phone }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Ship To</h2>
+                <p class="text-muted small mb-1">{{ order.shipping_address_line1 }}</p>
+                {% if order.shipping_address_line2 %}
+                <p class="text-muted small mb-1">{{ order.shipping_address_line2 }}</p>
+                {% endif %}
+                <p class="text-muted small mb-1">{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}</p>
+                <p class="text-muted small mb-0">{{ order.shipping_country }}</p>
+            </div>
+        </div>
+
+        {% if order.notes %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-2">Notes</h2>
+                <p class="text-muted small mb-0">{{ order.notes }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <p class="text-muted small">Placed {{ order.created_at|date:"M j, Y, g:i a" }}</p>
+
+    </div>
+</div>
+
+{% endblock %}

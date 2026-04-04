@@ -1,0 +1,14 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("checkout/", views.CheckoutView.as_view(), name="checkout"),
+    path("checkout/success/", views.CheckoutSuccessView.as_view(), name="checkout_success"),
+    path("checkout/cancel/", views.CheckoutCancelView.as_view(), name="checkout_cancel"),
+    path(
+        "orders/<str:order_number>/confirmation/",
+        views.OrderConfirmationView.as_view(),
+        name="order_confirmation",
+    ),
+]

@@ -1,3 +1,4 @@
+from cloudinary.models import CloudinaryField
 from django.db import models
 
 from core.models import BaseModel
@@ -66,6 +67,7 @@ class Product(BaseModel):
         default="",
         help_text='Use short, consistent phrasing such as "8 in length" or "2.5 in drop".',
     )
+    image = CloudinaryField("image", blank=True, null=True, folder="Assets")
     is_one_of_a_kind = models.BooleanField(default=False)
     cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
@@ -81,3 +83,20 @@ class Product(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.sku})"
+
+    @property
+    def is_sold_out(self) -> bool:
+        """True when no units are available."""
+        try:
+            return self.inventory_item.quantity_available == 0
+        except Exception:
+            return True
+
+    @property
+    def is_low_stock(self) -> bool:
+        """True when stock is above zero but at or below the low-stock threshold."""
+        try:
+            item = self.inventory_item
+            return 0 < item.quantity_available <= item.low_stock_threshold
+        except Exception:
+            return False

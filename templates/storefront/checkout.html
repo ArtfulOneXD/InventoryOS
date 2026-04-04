@@ -1,0 +1,209 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Checkout — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+<style>
+    .checkout-section { padding: 3rem 0 5rem; }
+
+    .checkout-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 2rem;
+        font-weight: 500;
+        color: #1c1917;
+        margin-bottom: 2rem;
+        letter-spacing: -0.2px;
+    }
+
+    .form-section-label {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-bottom: 1rem;
+        margin-top: 1.75rem;
+    }
+
+    .form-section-label:first-child { margin-top: 0; }
+
+    .form-group { margin-bottom: 1rem; }
+
+    .form-group label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #1c1917;
+        margin-bottom: 0.375rem;
+    }
+
+    .form-group .errorlist {
+        list-style: none;
+        padding: 0;
+        margin: 0.25rem 0 0;
+        font-size: 0.8rem;
+        color: #dc2626;
+    }
+
+    .order-summary {
+        background: #fff;
+        border: 1px solid #e8e3dc;
+        border-radius: 12px;
+        padding: 1.5rem;
+        position: sticky;
+        top: 1rem;
+    }
+
+    .summary-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid #f0ece6;
+        font-size: 0.9rem;
+    }
+
+    .summary-item:last-of-type { border-bottom: none; }
+
+    .summary-item-title { color: #1c1917; font-weight: 500; flex: 1; margin-right: 0.5rem; }
+    .summary-item-qty   { color: #a8a29e; font-size: 0.8125rem; }
+    .summary-item-price { color: #1c1917; font-weight: 500; white-space: nowrap; }
+
+    .summary-total {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: #1c1917;
+        padding-top: 1rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid #e8e3dc;
+    }
+
+    .secure-note {
+        font-size: 0.78rem;
+        color: #a8a29e;
+        text-align: center;
+        margin-top: 0.75rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="checkout-section">
+<div class="container">
+
+    <h1 class="checkout-title">Checkout</h1>
+
+    <div class="row g-4">
+
+        {# ── Form ── #}
+        <div class="col-lg-7">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            <p class="form-section-label">Contact</p>
+
+            <div class="row g-3">
+                <div class="col-sm-6 form-group">
+                    <label>{{ form.first_name.label }}</label>
+                    {{ form.first_name }}
+                    {{ form.first_name.errors }}
+                </div>
+                <div class="col-sm-6 form-group">
+                    <label>{{ form.last_name.label }}</label>
+                    {{ form.last_name }}
+                    {{ form.last_name.errors }}
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-sm-6 form-group">
+                    <label>{{ form.email.label }}</label>
+                    {{ form.email }}
+                    {{ form.email.errors }}
+                </div>
+                <div class="col-sm-6 form-group">
+                    <label>{{ form.phone.label }}</label>
+                    {{ form.phone }}
+                    {{ form.phone.errors }}
+                </div>
+            </div>
+
+            <p class="form-section-label">Shipping Address</p>
+
+            <div class="form-group">
+                <label>{{ form.address_line1.label }}</label>
+                {{ form.address_line1 }}
+                {{ form.address_line1.errors }}
+            </div>
+            <div class="form-group">
+                <label>{{ form.address_line2.label }}</label>
+                {{ form.address_line2 }}
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-5 form-group">
+                    <label>{{ form.city.label }}</label>
+                    {{ form.city }}
+                    {{ form.city.errors }}
+                </div>
+                <div class="col-sm-4 form-group">
+                    <label>{{ form.state.label }}</label>
+                    {{ form.state }}
+                    {{ form.state.errors }}
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>{{ form.postal_code.label }}</label>
+                    {{ form.postal_code }}
+                    {{ form.postal_code.errors }}
+                </div>
+            </div>
+            <div class="form-group">
+                <label>{{ form.country.label }}</label>
+                {{ form.country }}
+                {{ form.country.errors }}
+            </div>
+
+            <p class="form-section-label">Additional</p>
+            <div class="form-group">
+                <label>{{ form.notes.label }}</label>
+                {{ form.notes }}
+            </div>
+
+            <button type="submit" class="btn-primary-dark mt-2" style="width:100%; text-align:center;">
+                Continue to Payment →
+            </button>
+            <p class="secure-note">You'll be redirected to Square to complete payment securely.</p>
+
+        </form>
+        </div>
+
+        {# ── Order summary ── #}
+        <div class="col-lg-5">
+        <div class="order-summary">
+            <p class="section-label">Order Summary</p>
+
+            {% for item in items %}
+            <div class="summary-item">
+                <span class="summary-item-title">{{ item.product.title }}</span>
+                <span class="summary-item-qty">× {{ item.qty }}</span>
+                <span class="summary-item-price">${{ item.price }}</span>
+            </div>
+            {% endfor %}
+
+            <div class="summary-total">
+                <span>Subtotal</span>
+                <span>${{ subtotal }}</span>
+            </div>
+
+            <p style="font-size:0.78rem; color:#a8a29e; margin-top:0.75rem;">
+                Shipping calculated at payment. Taxes may apply.
+            </p>
+        </div>
+        </div>
+
+    </div>
+</div>
+</section>
+{% endblock %}

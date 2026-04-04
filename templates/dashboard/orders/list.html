@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Orders — InventoryOS{% endblock %}
+{% block nav_orders %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Orders</h1>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">Order</th>
+                    <th>Customer</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th class="text-end">Subtotal</th>
+                    <th class="pe-3">Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td class="ps-3">
+                        <a href="{% url 'dashboard:order_detail' order.order_number %}" class="fw-medium text-decoration-none" style="color:inherit;">
+                            {{ order.order_number }}
+                        </a>
+                    </td>
+                    <td class="text-muted">{{ order.customer_full_name }}</td>
+                    <td class="text-muted small">{{ order.customer_email }}</td>
+                    <td>
+                        {% if order.status == "paid" %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Paid</span>
+                        {% elif order.status == "pending_payment" %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis">Pending</span>
+                        {% elif order.status == "fulfilled" %}
+                            <span class="badge bg-info-subtle text-info-emphasis">Fulfilled</span>
+                        {% elif order.status == "cancelled" %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Cancelled</span>
+                        {% elif order.status == "failed" %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis">Failed</span>
+                        {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ order.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-medium">${{ order.subtotal }}</td>
+                    <td class="pe-3 text-muted small">{{ order.created_at|date:"M j, Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-5">No orders yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

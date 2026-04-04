@@ -1,0 +1,106 @@
+{% extends "storefront/base.html" %}
+{% load cloudinary %}
+
+{% block title %}Lora's Treasures — Handmade Jewelry{% endblock %}
+{% block nav_home %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+    .hero {
+        padding: 5rem 0 4rem;
+        text-align: center;
+    }
+
+    .hero-eyebrow {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-bottom: 1.25rem;
+    }
+
+    .hero-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: clamp(2.5rem, 6vw, 4rem);
+        font-weight: 500;
+        letter-spacing: -0.5px;
+        line-height: 1.1;
+        color: #1c1917;
+        margin-bottom: 1.25rem;
+    }
+
+    .hero-sub {
+        font-size: 1.0625rem;
+        color: #78716c;
+        max-width: 480px;
+        margin: 0 auto 2.25rem;
+        line-height: 1.6;
+    }
+
+    .products-section {
+        padding: 3rem 0 4rem;
+    }
+
+    .products-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 1.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Hero ── #}
+<section class="hero">
+    <div class="container">
+        <p class="hero-eyebrow">Handmade Jewelry</p>
+        <h1 class="hero-title">Made with love,<br>worn with joy</h1>
+        <p class="hero-sub">Each piece is crafted by hand, one at a time. Browse our collection of unique jewelry made to be treasured.</p>
+        <a href="{% url 'storefront:shop' %}" class="btn-primary-dark">Shop Now</a>
+    </div>
+</section>
+
+{# ── New arrivals ── #}
+<section class="products-section" style="background:#fff; border-top:1px solid #e8e3dc; border-bottom:1px solid #e8e3dc;">
+    <div class="container">
+        <div class="products-header">
+            <p class="section-label mb-0">New Arrivals</p>
+            <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft" style="padding:0.35rem 1rem; font-size:0.8125rem;">View all</a>
+        </div>
+
+        {% if products %}
+        <div class="row g-3">
+            {% for product in products %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <a href="{% url 'storefront:product_detail' product.slug %}" class="product-card">
+                    <div class="img-wrap">
+                        {% if product.image %}
+                            {% cloudinary product.image width=400 height=400 crop="fill" quality="auto" fetch_format="auto" class="d-block" %}
+                        {% else %}
+                            <div class="img-placeholder">No image</div>
+                        {% endif %}
+                        {% if product.is_sold_out %}
+                            <span class="badge-sold-out">Sold Out</span>
+                        {% elif product.is_low_stock %}
+                            <span class="badge-low-stock">Low Stock</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-info">
+                        <p class="card-cat">{{ product.category.name|default:"" }}</p>
+                        <p class="card-title">{{ product.title }}</p>
+                        <p class="card-price">${{ product.price }}</p>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-5">No products available yet.</p>
+        {% endif %}
+    </div>
+</section>
+
+{% endblock %}

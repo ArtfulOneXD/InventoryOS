@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Low Stock — InventoryOS{% endblock %}
+{% block nav_low_stock %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Low Stock</h1>
+    <a href="{% url 'dashboard:product_list' %}" class="btn btn-outline-secondary btn-sm">All Products</a>
+</div>
+
+{% if products %}
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Product</th>
+                    <th>SKU</th>
+                    <th>Category</th>
+                    <th class="text-end">Qty</th>
+                    <th class="text-end">Threshold</th>
+                    <th class="pe-3 text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr>
+                    <td class="ps-3 fw-medium">{{ product.title }}</td>
+                    <td><code class="text-muted small">{{ product.sku }}</code></td>
+                    <td class="text-muted">{{ product.category.name|default:"—" }}</td>
+                    <td class="text-end">
+                        {% if product.inventory_item.quantity_available == 0 %}
+                            <span class="badge bg-danger">Sold Out</span>
+                        {% else %}
+                            <span class="text-warning fw-semibold">
+                                {{ product.inventory_item.quantity_available }}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-muted">
+                        {{ product.inventory_item.low_stock_threshold }}
+                    </td>
+                    <td class="pe-3 text-end">
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a href="{% url 'dashboard:record_sale' %}?product={{ product.pk }}"
+                               class="btn btn-sm btn-outline-danger">Record Sale</a>
+                            <a href="{% url 'dashboard:product_edit' product.pk %}"
+                               class="btn btn-sm btn-outline-secondary">Edit</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+        <p class="text-success fw-medium mb-1">All clear</p>
+        <p class="text-muted mb-0">No active products are at or below their low stock threshold.</p>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Order Confirmed — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+<style>
+    .success-section { padding: 5rem 0; text-align: center; }
+
+    .check-icon {
+        width: 56px; height: 56px;
+        background: #f0fdf4;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        font-size: 1.5rem;
+    }
+
+    .success-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 2.25rem;
+        font-weight: 500;
+        color: #1c1917;
+        margin-bottom: 0.75rem;
+        letter-spacing: -0.3px;
+    }
+
+    .success-sub {
+        font-size: 1rem;
+        color: #78716c;
+        max-width: 440px;
+        margin: 0 auto 2.5rem;
+        line-height: 1.6;
+    }
+
+    .order-card {
+        background: #fff;
+        border: 1px solid #e8e3dc;
+        border-radius: 14px;
+        padding: 2rem;
+        max-width: 520px;
+        margin: 0 auto 2.5rem;
+        text-align: left;
+    }
+
+    .order-number-label {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-bottom: 0.25rem;
+    }
+
+    .order-number {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: #1c1917;
+        letter-spacing: 0.02em;
+        margin-bottom: 1.5rem;
+    }
+
+    .item-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.9rem;
+        padding: 0.45rem 0;
+        border-bottom: 1px solid #f0ece6;
+    }
+
+    .item-row:last-of-type { border-bottom: none; }
+
+    .item-row-title { color: #1c1917; font-weight: 500; }
+    .item-row-detail { color: #78716c; }
+
+    .total-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 1rem;
+        font-weight: 700;
+        color: #1c1917;
+        padding-top: 1rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid #e8e3dc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="success-section">
+<div class="container">
+
+    <div class="check-icon">✓</div>
+
+    <h1 class="success-title">Thank you!</h1>
+    <p class="success-sub">
+        Your order has been placed. We'll send a confirmation to your email once payment is verified.
+    </p>
+
+    {% if order %}
+    <div class="order-card">
+        <p class="order-number-label">Order Number</p>
+        <p class="order-number">{{ order.order_number }}</p>
+
+        {% for item in order.items.all %}
+        <div class="item-row">
+            <span class="item-row-title">{{ item.title_snapshot }}</span>
+            <span class="item-row-detail">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+        </div>
+        {% endfor %}
+
+        <div class="total-row">
+            <span>Total</span>
+            <span>${{ order.subtotal }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft">Continue Shopping</a>
+
+</div>
+</section>
+{% endblock %}

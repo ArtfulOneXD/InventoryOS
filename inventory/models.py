@@ -42,6 +42,13 @@ class InventoryReason(models.TextChoices):
     MANUAL_ADJUSTMENT = "MANUAL_ADJUSTMENT", "Manual adjustment"
 
 
+class SaleChannel(models.TextChoices):
+    IN_PERSON = "IN_PERSON", "In Person"
+    ETSY = "ETSY", "Etsy"
+    INSTAGRAM = "INSTAGRAM", "Instagram"
+    OTHER = "OTHER", "Other"
+
+
 class InventoryLedger(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     product = models.ForeignKey(
@@ -54,10 +61,18 @@ class InventoryLedger(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="inventory_ledger_entries",
+        null=True,
+        blank=True,
     )
     reason = models.CharField(max_length=32, choices=InventoryReason.choices)
     delta = models.IntegerField()
     resulting_quantity = models.IntegerField()
+    sale_channel = models.CharField(
+        max_length=16,
+        choices=SaleChannel.choices,
+        blank=True,
+        default="",
+    )
     order_id = models.UUIDField(null=True, blank=True)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

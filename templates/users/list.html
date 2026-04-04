@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Users — InventoryOS{% endblock %}
+{% block nav_users %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Users</h1>
+    <a href="{% url 'dashboard:user_create' %}" class="btn btn-dark btn-sm">+ Add User</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Username</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th class="text-center">Staff</th>
+                    <th class="text-center">Active</th>
+                    <th class="pe-3 text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td class="ps-3 fw-medium">
+                        {{ u.username }}
+                        {% if u == request.user %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">you</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">
+                        {% if u.get_full_name %}{{ u.get_full_name }}{% else %}—{% endif %}
+                    </td>
+                    <td class="text-muted">{{ u.email|default:"—" }}</td>
+                    <td class="text-center">
+                        {% if u.is_staff %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Staff</span>
+                        {% else %}
+                            <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        {% if u.is_active %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+                        {% else %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="pe-3 text-end">
+                        {% if u != request.user %}
+                        <div class="d-flex gap-2 justify-content-end">
+
+                            <form method="post" action="{% url 'dashboard:user_toggle_staff' u.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                    {% if u.is_staff %}Remove Staff{% else %}Make Staff{% endif %}
+                                </button>
+                            </form>
+
+                            <form method="post" action="{% url 'dashboard:user_toggle_active' u.pk %}">
+                                {% csrf_token %}
+                                {% if u.is_active %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Deactivate {{ u.username }}? They will not be able to log in.')">
+                                    Deactivate
+                                </button>
+                                {% else %}
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    Activate
+                                </button>
+                                {% endif %}
+                            </form>
+
+                        </div>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">No users found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

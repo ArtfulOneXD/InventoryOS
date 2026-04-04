@@ -27,12 +27,13 @@ class InventoryLedgerAdmin(admin.ModelAdmin):
         "product",
         "sku_snapshot",
         "reason",
+        "sale_channel",
         "delta",
         "resulting_quantity",
         "actor",
         "created_at",
     )
-    list_filter = ("reason", "created_at")
+    list_filter = ("reason", "sale_channel", "created_at")
     search_fields = ("product__title", "product__sku", "sku_snapshot", "actor__username")
     search_help_text = "Search ledger entries by product title, SKU snapshot, or actor username."
     readonly_fields = (
@@ -41,6 +42,7 @@ class InventoryLedgerAdmin(admin.ModelAdmin):
         "sku_snapshot",
         "actor",
         "reason",
+        "sale_channel",
         "delta",
         "resulting_quantity",
         "order_id",

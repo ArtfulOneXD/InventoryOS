@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — InventoryOS{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+    .stat-card {
+        border-radius: 10px;
+        border: 1px solid #e8e3dc;
+        background: #fff;
+        padding: 1.375rem 1.5rem;
+        transition: box-shadow 0.15s;
+        height: 100%;
+    }
+    .stat-card:hover { box-shadow: 0 2px 10px rgba(28,25,23,0.08) !important; }
+    .stat-label {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #a8a29e;
+        margin-bottom: 0.625rem;
+    }
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        letter-spacing: -1.5px;
+        line-height: 1;
+        color: #1c1917;
+        margin: 0;
+    }
+    .stat-value.warn   { color: #d97706; }
+    .stat-value.danger { color: #ef4444; }
+    .stat-card.has-warn   { border-left: 3px solid #f59e0b; }
+    .stat-card.has-danger { border-left: 3px solid #ef4444; }
+
+    .section-label {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-bottom: 0.875rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0 fw-semibold">Dashboard</h1>
+</div>
+
+{# ── Stat cards ── #}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-4">
+        <div class="stat-card shadow-sm">
+            <p class="stat-label">Active Products</p>
+            <p class="stat-value">{{ total_active }}</p>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-4">
+        <a href="{% url 'dashboard:low_stock' %}" class="text-decoration-none d-block h-100">
+            <div class="stat-card shadow-sm {% if low_stock_count > 0 %}has-warn{% endif %}">
+                <p class="stat-label">Low Stock</p>
+                <p class="stat-value {% if low_stock_count > 0 %}warn{% endif %}">{{ low_stock_count }}</p>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-4">
+        <div class="stat-card shadow-sm {% if sold_out_count > 0 %}has-danger{% endif %}">
+            <p class="stat-label">Sold Out</p>
+            <p class="stat-value {% if sold_out_count > 0 %}danger{% endif %}">{{ sold_out_count }}</p>
+        </div>
+    </div>
+</div>
+
+{# ── Quick actions ── #}
+<div class="d-flex flex-wrap gap-2 mb-5">
+    <a href="{% url 'dashboard:product_add' %}" class="btn btn-dark">+ Add Product</a>
+    <a href="{% url 'dashboard:record_sale' %}" class="btn btn-outline-secondary">Record Sale</a>
+    <a href="{% url 'dashboard:low_stock' %}" class="btn btn-outline-secondary">View Low Stock</a>
+</div>
+
+{# ── Recent activity ── #}
+<p class="section-label">Recent Activity</p>
+
+{% if recent_ledger %}
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">Product</th>
+                    <th>Reason</th>
+                    <th class="text-end">Change</th>
+                    <th class="text-end">Stock</th>
+                    <th>By</th>
+                    <th class="pe-3">When</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in recent_ledger %}
+                <tr>
+                    <td class="ps-3">
+                        <span class="fw-medium">{{ entry.product.title }}</span><br>
+                        <code>{{ entry.sku_snapshot }}</code>
+                    </td>
+                    <td>
+                        {% if entry.reason == "SALE" %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis">Sale</span>
+                        {% elif entry.reason == "PURCHASE" %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Purchase</span>
+                        {% elif entry.reason == "RETURN" %}
+                            <span class="badge bg-info-subtle text-info-emphasis">Return</span>
+                        {% elif entry.reason == "DAMAGE" %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis">Damage</span>
+                        {% elif entry.reason == "INITIAL_STOCK" %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Initial</span>
+                        {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Adjustment</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-medium">
+                        {% if entry.delta > 0 %}
+                            <span class="text-success">+{{ entry.delta }}</span>
+                        {% else %}
+                            <span class="text-danger">{{ entry.delta }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-muted">{{ entry.resulting_quantity }}</td>
+                    <td class="text-muted small">{{ entry.actor.username }}</td>
+                    <td class="pe-3 text-muted small">{{ entry.created_at|date:"M j, g:i a" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5 text-muted">
+        No activity yet. Sales and stock movements will appear here.
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

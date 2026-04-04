@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Add User — InventoryOS{% endblock %}
+{% block nav_users %}active{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="{% url 'dashboard:user_list' %}" class="text-muted small text-decoration-none">← Users</a>
+        <h1 class="h4 mb-0 fw-semibold mt-1">Add User</h1>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+<div class="col-lg-6">
+
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Account</h2>
+
+            <div class="mb-3">
+                <label class="form-label fw-medium">Username <span class="text-danger">*</span></label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                    <div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label class="form-label fw-medium">First Name</label>
+                    {{ form.first_name }}
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label fw-medium">Last Name</label>
+                    {{ form.last_name }}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-medium">Email</label>
+                {{ form.email }}
+                {% if form.email.errors %}
+                    <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <hr class="my-3">
+
+            <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Password</h2>
+
+            <div class="mb-3">
+                <label class="form-label fw-medium">Password <span class="text-danger">*</span></label>
+                {{ form.password1 }}
+                {% if form.password1.errors %}
+                    <div class="text-danger small mt-1">{{ form.password1.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-medium">Confirm Password <span class="text-danger">*</span></label>
+                {{ form.password2 }}
+                {% if form.password2.errors %}
+                    <div class="text-danger small mt-1">{{ form.password2.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <hr class="my-3">
+
+            <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Permissions</h2>
+
+            <div class="form-check">
+                {{ form.is_staff }}
+                <label class="form-check-label fw-medium">{{ form.is_staff.label }}</label>
+                <div class="form-text">
+                    Staff users can log in to this dashboard. Non-staff users cannot.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-dark">Create User</button>
+        <a href="{% url 'dashboard:user_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+
+</form>
+
+</div>
+</div>
+
+{% endblock %}
