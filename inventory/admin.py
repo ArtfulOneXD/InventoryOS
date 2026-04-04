@@ -1,0 +1,45 @@
+from django.contrib import admin
+
+from .models import InventoryItem, InventoryLedger
+
+
+@admin.register(InventoryItem)
+class InventoryItemAdmin(admin.ModelAdmin):
+    list_display = ("product", "quantity_available", "low_stock_threshold", "updated_at")
+    search_fields = ("product__title", "product__sku")
+
+
+@admin.register(InventoryLedger)
+class InventoryLedgerAdmin(admin.ModelAdmin):
+    list_display = (
+        "product",
+        "sku_snapshot",
+        "reason",
+        "delta",
+        "resulting_quantity",
+        "actor",
+        "created_at",
+    )
+    list_filter = ("reason", "created_at")
+    search_fields = ("product__title", "product__sku", "sku_snapshot", "actor__username")
+    readonly_fields = (
+        "id",
+        "product",
+        "sku_snapshot",
+        "actor",
+        "reason",
+        "delta",
+        "resulting_quantity",
+        "order_id",
+        "note",
+        "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
