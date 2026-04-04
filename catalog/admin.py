@@ -1,11 +1,88 @@
 from django.contrib import admin
 
-from .models import Product
+from inventory.models import InventoryItem
+
+from .models import Category, Product, Supplier
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "updated_at")
+    search_fields = ("name", "slug")
+    prepopulated_fields = {"slug": ("name",)}
+
+
+@admin.register(Supplier)
+class SupplierAdmin(admin.ModelAdmin):
+    list_display = ("name", "email", "phone", "website", "updated_at")
+    search_fields = ("name", "email", "phone")
+    search_help_text = "Search source or maker by name, email, or phone."
+
+
+class InventoryItemInline(admin.StackedInline):
+    model = InventoryItem
+    extra = 0
+    max_num = 1
+    can_delete = False
+    verbose_name_plural = "Inventory"
 
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("title", "sku", "slug", "status", "price", "updated_at")
-    list_filter = ("status",)
-    search_fields = ("title", "sku", "slug")
+    inlines = [InventoryItemInline]
+    list_select_related = ("category", "supplier")
+    list_display = (
+        "title",
+        "sku",
+        "status",
+        "category",
+        "supplier",
+        "is_one_of_a_kind",
+        "quantity_available",
+        "low_stock_threshold",
+        "low_stock_indicator",
+        "cost",
+        "price",
+    )
+    list_filter = ("status", "category", "supplier", "is_one_of_a_kind")
+    search_fields = (
+        "title",
+        "sku",
+        "barcode",
+        "category__name",
+        "supplier__name",
+        "materials",
+        "size_details",
+    )
+    search_help_text = "Search by title, SKU, barcode, category, source/maker, materials, or size details."
     prepopulated_fields = {"slug": ("title",)}
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("inventory_item")
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if "supplier" in form.base_fields:
+            form.base_fields["supplier"].help_text = "Optional source, artisan, maker, or vendor source."
+        return form
+
+    def _get_inventory_item(self, obj):
+        try:
+            return obj.inventory_item
+        except InventoryItem.DoesNotExist:
+            return None
+
+    @admin.display(description="Qty")
+    def quantity_available(self, obj):
+        inventory_item = self._get_inventory_item(obj)
+        return inventory_item.quantity_available if inventory_item else "-"
+
+    @admin.display(description="Low stock at")
+    def low_stock_threshold(self, obj):
+        inventory_item = self._get_inventory_item(obj)
+        return inventory_item.low_stock_threshold if inventory_item else "-"
+
+    @admin.display(boolean=True, description="Low stock")
+    def low_stock_indicator(self, obj):
+        inventory_item = self._get_inventory_item(obj)
+        return inventory_item.is_low_stock if inventory_item else False

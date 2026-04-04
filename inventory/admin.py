@@ -5,8 +5,20 @@ from .models import InventoryItem, InventoryLedger
 
 @admin.register(InventoryItem)
 class InventoryItemAdmin(admin.ModelAdmin):
-    list_display = ("product", "quantity_available", "low_stock_threshold", "updated_at")
+    list_display = (
+        "product",
+        "quantity_available",
+        "low_stock_threshold",
+        "low_stock_indicator",
+        "updated_at",
+    )
+    list_filter = ("low_stock_threshold", "updated_at", "product__category", "product__supplier")
     search_fields = ("product__title", "product__sku")
+    search_help_text = "Search inventory by product title or SKU."
+
+    @admin.display(boolean=True, description="Low stock")
+    def low_stock_indicator(self, obj):
+        return obj.is_low_stock
 
 
 @admin.register(InventoryLedger)
@@ -22,6 +34,7 @@ class InventoryLedgerAdmin(admin.ModelAdmin):
     )
     list_filter = ("reason", "created_at")
     search_fields = ("product__title", "product__sku", "sku_snapshot", "actor__username")
+    search_help_text = "Search ledger entries by product title, SKU snapshot, or actor username."
     readonly_fields = (
         "id",
         "product",

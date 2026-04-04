@@ -28,12 +28,18 @@ class InventoryItem(BaseModel):
     def __str__(self) -> str:
         return f"{self.product.sku}: {self.quantity_available}"
 
+    @property
+    def is_low_stock(self) -> bool:
+        return self.quantity_available <= self.low_stock_threshold
+
 
 class InventoryReason(models.TextChoices):
-    CREATED = "CREATED", "Created"
+    INITIAL_STOCK = "INITIAL_STOCK", "Initial stock"
+    PURCHASE = "PURCHASE", "Purchase"
     SALE = "SALE", "Sale"
     RETURN = "RETURN", "Return"
-    ADJUSTMENT = "ADJUSTMENT", "Adjustment"
+    DAMAGE = "DAMAGE", "Damage"
+    MANUAL_ADJUSTMENT = "MANUAL_ADJUSTMENT", "Manual adjustment"
 
 
 class InventoryLedger(models.Model):
@@ -49,7 +55,7 @@ class InventoryLedger(models.Model):
         on_delete=models.PROTECT,
         related_name="inventory_ledger_entries",
     )
-    reason = models.CharField(max_length=16, choices=InventoryReason.choices)
+    reason = models.CharField(max_length=32, choices=InventoryReason.choices)
     delta = models.IntegerField()
     resulting_quantity = models.IntegerField()
     order_id = models.UUIDField(null=True, blank=True)
