@@ -4,7 +4,7 @@ from django.test import TestCase
 
 from inventory.models import InventoryItem
 
-from .models import Product, ProductStatus
+from .models import Product, ProductStatus, ProductVariant
 
 
 class ProductSignalTests(TestCase):
@@ -22,6 +22,23 @@ class ProductSignalTests(TestCase):
 
         self.assertEqual(inventory_item.quantity_available, 0)
         self.assertEqual(inventory_item.low_stock_threshold, 0)
+
+    def test_product_creation_also_creates_default_variant_linked_to_inventory(self):
+        product = Product.objects.create(
+            title="Default Variant Necklace",
+            slug="default-variant-necklace",
+            sku="SIG-DEFAULT-001",
+            price=Decimal("49.00"),
+            cost=None,
+            status=ProductStatus.ACTIVE,
+        )
+
+        default_variant = ProductVariant.objects.get(product=product, is_default=True)
+        inventory_item = InventoryItem.objects.get(product=product)
+
+        self.assertEqual(default_variant.sku, product.sku)
+        self.assertEqual(default_variant.price, product.price)
+        self.assertEqual(inventory_item.variant, default_variant)
 
     def test_product_cost_allows_unknown_value(self):
         product = Product.objects.create(

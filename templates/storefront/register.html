@@ -1,0 +1,161 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Create Account — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+<style>
+    .auth-section { padding: 4rem 0 6rem; }
+
+    .auth-card {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #fff;
+        border: 1px solid #e7e5e4;
+        border-radius: 8px;
+        padding: 2.5rem 2rem;
+    }
+
+    .auth-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 1.75rem;
+        font-weight: 500;
+        color: #1c1917;
+        margin-bottom: 0.25rem;
+    }
+
+    .auth-subtitle {
+        font-size: 0.85rem;
+        color: #78716c;
+        margin-bottom: 2rem;
+    }
+
+    .sf-label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #78716c;
+        margin-bottom: 0.35rem;
+    }
+
+    .sf-input {
+        width: 100%;
+        border: 1px solid #d6d3d1;
+        border-radius: 4px;
+        padding: 0.6rem 0.75rem;
+        font-size: 0.9rem;
+        color: #1c1917;
+        background: #fafaf9;
+        margin-bottom: 1rem;
+        box-sizing: border-box;
+    }
+
+    .sf-input:focus {
+        outline: none;
+        border-color: #1c1917;
+        background: #fff;
+    }
+
+    .sf-field-error {
+        font-size: 0.78rem;
+        color: #dc2626;
+        margin-top: -0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .sf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+    .btn-auth {
+        display: block;
+        width: 100%;
+        background: #1c1917;
+        color: #fff;
+        border: none;
+        padding: 0.75rem;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+        margin-top: 0.5rem;
+        transition: opacity 0.15s;
+    }
+
+    .btn-auth:hover { opacity: 0.85; }
+
+    .auth-links {
+        text-align: center;
+        margin-top: 1.5rem;
+        font-size: 0.82rem;
+        color: #a8a29e;
+    }
+
+    .auth-links a { color: #78716c; text-decoration: underline; }
+    .auth-links a:hover { color: #1c1917; }
+
+    .auth-guest-note {
+        text-align: center;
+        margin-top: 1.25rem;
+        font-size: 0.78rem;
+        color: #a8a29e;
+    }
+
+    .auth-guest-note a { color: #a8a29e; }
+    .auth-guest-note a:hover { color: #78716c; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+<div class="container">
+<div class="auth-card">
+
+    <p class="section-label">Join us</p>
+    <h1 class="auth-title">Create Account</h1>
+    <p class="auth-subtitle">Save your details for faster checkout next time.</p>
+
+    <form method="post">
+        {% csrf_token %}
+        {% if prefill_order %}<input type="hidden" name="order" value="{{ prefill_order }}">{% endif %}
+
+        <div class="sf-row">
+            <div>
+                <label class="sf-label" for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+                {{ form.first_name }}
+                {% if form.first_name.errors %}<p class="sf-field-error">{{ form.first_name.errors|join:" " }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="sf-label" for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+                {{ form.last_name }}
+                {% if form.last_name.errors %}<p class="sf-field-error">{{ form.last_name.errors|join:" " }}</p>{% endif %}
+            </div>
+        </div>
+
+        <label class="sf-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        {{ form.email }}
+        {% if form.email.errors %}<p class="sf-field-error">{{ form.email.errors|join:" " }}</p>{% endif %}
+
+        <label class="sf-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        {{ form.password }}
+        {% if form.password.errors %}<p class="sf-field-error">{{ form.password.errors|join:" " }}</p>{% endif %}
+
+        <label class="sf-label" for="{{ form.confirm_password.id_for_label }}">{{ form.confirm_password.label }}</label>
+        {{ form.confirm_password }}
+        {% if form.confirm_password.errors %}<p class="sf-field-error">{{ form.confirm_password.errors|join:" " }}</p>{% endif %}
+
+        <button type="submit" class="btn-auth">Create Account</button>
+    </form>
+
+    <div class="auth-links">
+        Already have an account? <a href="{% url 'login' %}">Sign in instead</a>
+    </div>
+
+    <p class="auth-guest-note">
+        Just want to buy something? <a href="{% url 'checkout_start' %}">No account needed — continue as guest</a>
+    </p>
+
+</div>
+</div>
+</section>
+{% endblock %}

@@ -7,14 +7,15 @@ from .models import InventoryItem, InventoryLedger
 class InventoryItemAdmin(admin.ModelAdmin):
     list_display = (
         "product",
+        "variant",
         "quantity_available",
         "low_stock_threshold",
         "low_stock_indicator",
         "updated_at",
     )
     list_filter = ("low_stock_threshold", "updated_at", "product__category", "product__supplier")
-    search_fields = ("product__title", "product__sku")
-    search_help_text = "Search inventory by product title or SKU."
+    search_fields = ("product__title", "product__sku", "variant__sku", "variant__option_label")
+    search_help_text = "Search inventory by product title, product SKU, or variant SKU."
 
     @admin.display(boolean=True, description="Low stock")
     def low_stock_indicator(self, obj):

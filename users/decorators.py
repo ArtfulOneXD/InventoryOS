@@ -15,6 +15,6 @@ def staff_required(view_func):
         if not request.user.is_authenticated:
             return redirect(f"{settings.LOGIN_URL}?next={request.path}")
         if not request.user.is_staff:
-            return redirect("not_authorized")
+            return redirect("account_home")
         return view_func(request, *args, **kwargs)
     return wrapped

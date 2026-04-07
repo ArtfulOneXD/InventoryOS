@@ -3,15 +3,18 @@ Session-based cart helpers.
 
 Cart structure in session['cart']:
     {
-        "<product_pk_str>": {
-            "qty":   int,
-            "price": "25.00",   # Decimal snapshot as string
-            "title": "Peacock Eye Earrings",
+        "<variant_pk_str>": {
+            "qty":          int,
+            "price":        "25.00",          # Decimal snapshot as string
+            "title":        "Peacock Eye Earrings — Blue",
+            "product_id":   "<product_pk_str>",
+            "variant_id":   "<variant_pk_str>",
+            "option_label": "Blue",           # blank string if no option
         },
         ...
     }
 
-Keys are str(product.pk) (UUID strings) so they survive JSON serialisation.
+Keys are str(variant.pk) (UUID strings) so they survive JSON serialisation.
 """
 
 CART_KEY = "cart"

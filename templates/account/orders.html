@@ -1,0 +1,98 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Order History — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+{% include "account/base_account.html" %}
+<style>
+    .orders-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+    }
+
+    .orders-table th {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        border-bottom: 1px solid #e7e5e4;
+        padding: 0 0 0.75rem;
+        text-align: left;
+    }
+
+    .orders-table td {
+        padding: 0.85rem 0;
+        border-bottom: 1px solid #f0ece6;
+        vertical-align: middle;
+    }
+
+    .orders-table tr:last-child td { border-bottom: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="acct-section">
+<div class="container">
+
+    <p class="section-label">Your Account</p>
+    <h1 class="acct-page-title">Order History</h1>
+
+    <div class="acct-layout">
+
+        <nav class="acct-sidebar">
+            <a href="{% url 'account_home' %}" class="acct-sidebar-link">Overview</a>
+            <a href="{% url 'account_orders' %}" class="acct-sidebar-link active">Orders</a>
+            <a href="{% url 'account_profile' %}" class="acct-sidebar-link">Profile</a>
+            <a href="{% url 'account_address' %}" class="acct-sidebar-link">Address</a>
+        </nav>
+
+        <div>
+            {% if orders %}
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Date</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'account_order_detail' order.order_number %}" class="order-number-link">
+                                {{ order.order_number }}
+                            </a>
+                        </td>
+                        <td style="color:#78716c;">{{ order.created_at|date:"N j, Y" }}</td>
+                        <td style="color:#78716c;">{{ order.items.count }}</td>
+                        <td style="font-weight:600;">${{ order.subtotal }}</td>
+                        <td>{% include "account/_status_badge.html" with status=order.status %}</td>
+                        <td>
+                            <a href="{% url 'account_order_detail' order.order_number %}"
+                               style="font-size:0.8rem;color:#78716c;text-decoration:underline;">
+                                View Details
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% else %}
+            <div class="acct-empty">
+                <p>You haven't placed any orders yet.</p>
+                <a href="{% url 'storefront:shop' %}">Browse the shop →</a>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+</section>
+{% endblock %}

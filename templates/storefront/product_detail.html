@@ -51,6 +51,38 @@
         text-transform: uppercase;
     }
 
+    .thumb-strip {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .thumb-btn {
+        width: 72px;
+        height: 72px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 2px solid transparent;
+        cursor: pointer;
+        padding: 0;
+        background: none;
+        flex-shrink: 0;
+        transition: border-color 0.12s;
+    }
+
+    .thumb-btn:hover,
+    .thumb-btn.active {
+        border-color: #1c1917;
+    }
+
+    .thumb-btn img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
     .product-title {
         font-family: 'Cormorant Garamond', Georgia, serif;
         font-size: 2rem;
@@ -83,6 +115,14 @@
     .stock-badge.low-stock  { background:#fffbeb; color:#d97706; }
     .stock-badge.sold-out   { background:#fef2f2; color:#dc2626; }
 
+    .soldout-help {
+        color: #78716c;
+        font-size: 0.8125rem;
+        line-height: 1.5;
+        margin: -0.75rem 0 1.5rem;
+        max-width: 320px;
+    }
+
     .dot {
         width: 6px; height: 6px;
         border-radius: 50%;
@@ -91,6 +131,30 @@
     .in-stock .dot  { background:#16a34a; }
     .low-stock .dot { background:#d97706; }
     .sold-out .dot  { background:#dc2626; }
+
+    .product-attrs {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .attr-row {
+        display: flex;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .attr-label {
+        color: #a8a29e;
+        font-weight: 500;
+        min-width: 64px;
+    }
+
+    .attr-value {
+        color: #1c1917;
+    }
 
     .one-of-a-kind-badge {
         display: inline-block;
@@ -151,6 +215,143 @@
         flex-wrap: wrap;
         margin-top: 1.25rem;
     }
+
+    .variant-selector {
+        margin-bottom: 1.25rem;
+    }
+
+    .variant-selector-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-bottom: 0.5rem;
+    }
+
+    .variant-btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .variant-btn {
+        padding: 0.4rem 1rem;
+        border: 1.5px solid #e8e3dc;
+        border-radius: 6px;
+        background: #fff;
+        font-family: inherit;
+        font-size: 0.875rem;
+        color: #1c1917;
+        cursor: pointer;
+        transition: border-color 0.12s, background 0.12s;
+    }
+
+    .variant-btn:hover {
+        border-color: #a8a29e;
+    }
+
+    .variant-btn.active {
+        border-color: #1c1917;
+        background: #1c1917;
+        color: #fff;
+    }
+
+    .variant-btn.sold-out {
+        opacity: 0.45;
+        cursor: pointer;
+        text-decoration: line-through;
+    }
+
+    .variant-btn.sold-out:hover {
+        border-color: #a8a29e;
+    }
+
+    .img-main {
+        cursor: zoom-in;
+    }
+
+    /* ── Lightbox ── */
+    #lightbox {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: rgba(0, 0, 0, 0.88);
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        cursor: zoom-out;
+    }
+
+    #lightbox.open {
+        display: flex;
+    }
+
+    #lightbox-img {
+        max-width: min(92vw, 900px);
+        max-height: 90vh;
+        border-radius: 10px;
+        object-fit: contain;
+        box-shadow: 0 8px 60px rgba(0,0,0,0.5);
+        transform-origin: center center;
+        transition: transform 0.08s ease-out;
+        user-select: none;
+        -webkit-user-drag: none;
+    }
+
+    #lightbox-close {
+        position: fixed;
+        top: 1.25rem;
+        right: 1.5rem;
+        background: rgba(255,255,255,0.12);
+        border: none;
+        color: #fff;
+        font-size: 1.5rem;
+        line-height: 1;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+        z-index: 10000;
+    }
+
+    #lightbox-close:hover {
+        background: rgba(255,255,255,0.25);
+    }
+
+    #lightbox-spinner {
+        display: none;
+        position: absolute;
+        width: 36px;
+        height: 36px;
+        border: 3px solid rgba(255,255,255,0.2);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #lightbox-hint {
+        position: fixed;
+        bottom: 1.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0,0,0,0.55);
+        color: rgba(255,255,255,0.85);
+        font-size: 0.8125rem;
+        padding: 0.4rem 1rem;
+        border-radius: 20px;
+        opacity: 0;
+        transition: opacity 0.4s;
+        pointer-events: none;
+        white-space: nowrap;
+    }
 </style>
 {% endblock %}
 
@@ -174,13 +375,36 @@
 
             {# ── Image ── #}
             <div class="col-md-6">
-                <div class="img-main">
-                    {% if product.image %}
-                        {% cloudinary product.image width=800 height=800 crop="fill" quality="auto" fetch_format="auto" class="d-block" %}
+                <div class="img-main" id="main-img-wrap"
+                    {% if primary_image %}data-full="{{ primary_image.image.url }}"{% elif product.image %}data-full="{{ product.image.url }}"{% endif %}
+                    onclick="openLightbox(this.dataset.full)"
+                    title="Click to zoom"
+                >
+                    {% if primary_image %}
+                        {% cloudinary primary_image.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="d-block" id="main-product-img" %}
+                    {% elif product.image %}
+                        {% cloudinary product.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="d-block" id="main-product-img" %}
                     {% else %}
                         <div class="img-placeholder-lg">No image</div>
                     {% endif %}
                 </div>
+
+                {# Thumbnail strip — only shown when there are multiple images #}
+                {% if product_images|length > 1 %}
+                <div class="thumb-strip">
+                    {% for img in product_images %}
+                    <button
+                        type="button"
+                        class="thumb-btn {% if img == primary_image %}active{% endif %}"
+                        data-full="{{ img.image.url }}"
+                        onclick="swapMainImage(this)"
+                        aria-label="View image {{ forloop.counter }}"
+                    >
+                        {% cloudinary img.image width=288 height=288 crop="fill" quality=85 fetch_format="auto" %}
+                    </button>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
 
             {# ── Info ── #}
@@ -191,25 +415,75 @@
                 {% endif %}
 
                 <h1 class="product-title">{{ product.title }}</h1>
-                <p class="product-price">${{ product.price }}</p>
+                <p class="product-price" id="product-price">${{ default_variant.price|default:product.price }}</p>
+
+                {% if product.color or product.size or product.option_name and product.option_value %}
+                <div class="product-attrs">
+                    {% if product.color %}
+                    <div class="attr-row">
+                        <span class="attr-label">Color</span>
+                        <span class="attr-value">{{ product.color }}</span>
+                    </div>
+                    {% endif %}
+                    {% if product.size %}
+                    <div class="attr-row">
+                        <span class="attr-label">Size</span>
+                        <span class="attr-value">{{ product.size }}</span>
+                    </div>
+                    {% endif %}
+                    {% if product.option_name and product.option_value %}
+                    <div class="attr-row">
+                        <span class="attr-label">{{ product.option_name }}</span>
+                        <span class="attr-value">{{ product.option_value }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
 
                 {% if product.is_one_of_a_kind %}
                 <span class="one-of-a-kind-badge">One of a kind</span>
                 {% endif %}
 
-                {# Stock status #}
-                {% if product.is_sold_out %}
-                    <div><span class="stock-badge sold-out"><span class="dot"></span> Sold Out</span></div>
-                {% elif product.is_low_stock %}
-                    <div><span class="stock-badge low-stock"><span class="dot"></span> Low Stock — only {{ qty_available }} left</span></div>
-                {% else %}
-                    <div><span class="stock-badge in-stock"><span class="dot"></span> In Stock</span></div>
+                {# Variant selector #}
+                {% if has_named_variants %}
+                <div class="variant-selector" id="variant-selector">
+                    <p class="variant-selector-label">
+                        {{ variants.0.option_type|default:"Option" }}
+                    </p>
+                    <div class="variant-btn-group">
+                        {% for v in variants %}
+                        <button
+                            type="button"
+                            class="variant-btn{% if v == default_variant %} active{% endif %}{% if v.is_sold_out %} sold-out{% endif %}"
+                            data-variant-id="{{ v.pk }}"
+                            onclick="selectVariant('{{ v.pk }}')"
+                            aria-label="View {{ v.option_label }}{% if v.is_sold_out %} photos, currently sold out{% endif %}"
+                        >{{ v.option_label }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
                 {% endif %}
 
+                {# Stock status #}
+                <div id="stock-badge-wrap">
+                {% if qty_available <= 0 %}
+                    <span class="stock-badge sold-out"><span class="dot"></span> Sold Out</span>
+                {% elif qty_available <= 3 %}
+                    <span class="stock-badge low-stock"><span class="dot"></span> Low Stock — only {{ qty_available }} left</span>
+                {% else %}
+                    <span class="stock-badge in-stock"><span class="dot"></span> In Stock</span>
+                {% endif %}
+                </div>
+                <p id="variant-soldout-help" class="soldout-help" {% if qty_available > 0 %}hidden{% endif %}>
+                    This option is sold out, but you can still view the photos. Want this piece? Ask us if we can make it again.
+                </p>
+
                 {# Add to cart #}
-                {% if not product.is_sold_out %}
+                <div id="cart-form-wrap">
+                {% if has_named_variants and default_variant %}
                 <form method="post" action="{% url 'storefront:cart_add' product.pk %}">
                     {% csrf_token %}
+                    <input type="hidden" name="variant_id" id="variant-id-input" value="{{ default_variant.pk|default:'' }}">
                     <div class="add-cart-wrap">
                         {% if not product.is_one_of_a_kind %}
                         <input
@@ -218,18 +492,48 @@
                             value="1"
                             min="1"
                             max="{{ qty_available }}"
+                            id="qty-input"
+                            class="qty-input"
+                            aria-label="Quantity"
+                            {% if qty_available <= 0 %}disabled{% endif %}
+                        >
+                        {% else %}
+                        <input type="hidden" name="quantity" value="1">
+                        {% endif %}
+                        <button
+                            type="submit"
+                            class="btn-primary-dark"
+                            id="add-to-cart-btn"
+                            {% if qty_available <= 0 %}disabled{% endif %}
+                        >{% if qty_available <= 0 %}Sold Out{% else %}Add to Cart{% endif %}</button>
+                    </div>
+                </form>
+                {% elif not product.is_sold_out %}
+                <form method="post" action="{% url 'storefront:cart_add' product.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="variant_id" id="variant-id-input" value="{{ default_variant.pk|default:'' }}">
+                    <div class="add-cart-wrap">
+                        {% if not product.is_one_of_a_kind %}
+                        <input
+                            type="number"
+                            name="quantity"
+                            value="1"
+                            min="1"
+                            max="{{ qty_available }}"
+                            id="qty-input"
                             class="qty-input"
                             aria-label="Quantity"
                         >
                         {% else %}
                         <input type="hidden" name="quantity" value="1">
                         {% endif %}
-                        <button type="submit" class="btn-primary-dark">Add to Cart</button>
+                        <button type="submit" class="btn-primary-dark" id="add-to-cart-btn">Add to Cart</button>
                     </div>
                 </form>
                 {% else %}
-                <button class="btn-primary-dark" disabled style="margin-top:0.5rem;">Sold Out</button>
+                <button class="btn-primary-dark" disabled style="margin-top:0.5rem;" id="add-to-cart-btn">Sold Out</button>
                 {% endif %}
+                </div>
 
                 {# Details #}
                 {% if product.description or product.materials or product.size_details %}
@@ -262,5 +566,262 @@
 
     </div>
 </section>
+
+{# ── Lightbox ── #}
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom">
+    <div id="lightbox-spinner"></div>
+    <img id="lightbox-img" src="" alt="{{ product.title }}">
+    <button id="lightbox-close" onclick="closeLightboxDirect()" aria-label="Close">&#x2715;</button>
+    <div id="lightbox-hint">scroll to zoom &nbsp;·&nbsp; drag to pan</div>
+</div>
+
+<script>
+(function () {
+    var wrap  = document.getElementById('main-img-wrap');
+    var lb    = document.getElementById('lightbox');
+    var img   = document.getElementById('lightbox-img');
+    var spin  = document.getElementById('lightbox-spinner');
+    var hint  = document.getElementById('lightbox-hint');
+
+    var scale     = 1;
+    var minScale  = 1;
+    var maxScale  = 5;
+    var translateX = 0;
+    var translateY = 0;
+    var isDragging = false;
+    var dragStartX, dragStartY, dragOriginX, dragOriginY;
+
+    function applyTransform() {
+        img.style.transform = 'translate(' + translateX + 'px, ' + translateY + 'px) scale(' + scale + ')';
+        img.style.cursor = scale > 1 ? 'grab' : 'default';
+    }
+
+    function resetTransform() {
+        scale      = 1;
+        translateX = 0;
+        translateY = 0;
+        applyTransform();
+    }
+
+    function clampPan() {
+        var maxX = (img.offsetWidth  * (scale - 1)) / 2;
+        var maxY = (img.offsetHeight * (scale - 1)) / 2;
+        translateX = Math.max(-maxX, Math.min(maxX, translateX));
+        translateY = Math.max(-maxY, Math.min(maxY, translateY));
+    }
+
+    function openLightbox(url) {
+        if (!url) return;
+        resetTransform();
+        img.style.display  = 'none';
+        spin.style.display = 'block';
+        lb.classList.add('open');
+        document.body.style.overflow = 'hidden';
+
+        var loader = new Image();
+        loader.onload = function () {
+            img.src            = loader.src;
+            img.style.display  = 'block';
+            spin.style.display = 'none';
+            showHint();
+        };
+        loader.onerror = function () { spin.style.display = 'none'; };
+        loader.src = url;
+    }
+
+    var hintTimer;
+    function showHint() {
+        hint.style.opacity = '1';
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(function () { hint.style.opacity = '0'; }, 2200);
+    }
+
+    function closeLightboxDirect() { _close(); }
+
+    function _close() {
+        lb.classList.remove('open');
+        document.body.style.overflow = '';
+        img.src = '';
+        resetTransform();
+    }
+
+    lb.addEventListener('click', function (e) {
+        if (e.target === lb) _close();
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (!lb.classList.contains('open')) return;
+        if (e.key === 'Escape') _close();
+        if (e.key === '+' || e.key === '=') zoomBy(0.3, window.innerWidth / 2, window.innerHeight / 2);
+        if (e.key === '-')                  zoomBy(-0.3, window.innerWidth / 2, window.innerHeight / 2);
+        if (e.key === '0')                  resetTransform();
+    });
+
+    function zoomBy(delta, cx, cy) {
+        var newScale = Math.min(maxScale, Math.max(minScale, scale + delta));
+        if (newScale === scale) return;
+
+        var ratio = newScale / scale;
+        var rect  = img.getBoundingClientRect();
+        var imgCX = rect.left + rect.width  / 2;
+        var imgCY = rect.top  + rect.height / 2;
+
+        translateX += (cx - imgCX) * (1 - ratio);
+        translateY += (cy - imgCY) * (1 - ratio);
+        scale       = newScale;
+
+        if (scale <= minScale) { scale = minScale; translateX = 0; translateY = 0; }
+        else clampPan();
+        applyTransform();
+    }
+
+    lb.addEventListener('wheel', function (e) {
+        if (!lb.classList.contains('open')) return;
+        e.preventDefault();
+        var delta = e.deltaY < 0 ? 0.25 : -0.25;
+        zoomBy(delta, e.clientX, e.clientY);
+    }, { passive: false });
+
+    img.addEventListener('mousedown', function (e) {
+        if (scale <= 1) return;
+        e.preventDefault();
+        isDragging  = true;
+        dragStartX  = e.clientX;
+        dragStartY  = e.clientY;
+        dragOriginX = translateX;
+        dragOriginY = translateY;
+        img.style.cursor = 'grabbing';
+    });
+
+    document.addEventListener('mousemove', function (e) {
+        if (!isDragging) return;
+        translateX = dragOriginX + (e.clientX - dragStartX);
+        translateY = dragOriginY + (e.clientY - dragStartY);
+        clampPan();
+        applyTransform();
+    });
+
+    document.addEventListener('mouseup', function () {
+        if (!isDragging) return;
+        isDragging = false;
+        img.style.cursor = scale > 1 ? 'grab' : 'default';
+    });
+
+    function swapMainImage(btn) {
+        var mainImg = document.getElementById('main-product-img');
+        if (mainImg) mainImg.src = btn.dataset.full;
+        if (wrap)    wrap.dataset.full = btn.dataset.full;
+        document.querySelectorAll('.thumb-btn').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+    }
+
+    window.openLightbox        = openLightbox;
+    window.closeLightboxDirect = closeLightboxDirect;
+    window.swapMainImage       = swapMainImage;
+}());
+
+// ── Variant selector ──────────────────────────────────────────────────────────
+(function () {
+    var variantsData = {{ variants_json|safe }};
+    var hasVariants  = {{ has_named_variants|yesno:"true,false" }};
+    if (!hasVariants || !Object.keys(variantsData).length) return;
+
+    function thumbUrl(rawUrl) {
+        // Insert Cloudinary transform for 144×144 thumbnails.
+        return rawUrl.replace('/upload/', '/upload/c_fill,w_144,h_144,q_85,f_auto/', 1);
+    }
+
+    function updateGallery(images) {
+        var mainImg  = document.getElementById('main-product-img');
+        var mainWrap = document.getElementById('main-img-wrap');
+        var strip    = document.querySelector('.thumb-strip');
+
+        if (!images || !images.length) return;
+
+        var first = images[0];
+        if (mainImg)  mainImg.src = first.url;
+        if (mainWrap) mainWrap.dataset.full = first.full;
+
+        // Rebuild thumbnail strip.
+        if (strip) {
+            strip.innerHTML = '';
+            if (images.length > 1) {
+                images.forEach(function (img, i) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'thumb-btn' + (i === 0 ? ' active' : '');
+                    btn.dataset.full = img.full;
+                    btn.setAttribute('aria-label', 'View image ' + (i + 1));
+                    btn.addEventListener('click', function () { swapMainImage(btn); });
+                    var el = document.createElement('img');
+                    el.src = thumbUrl(img.url);
+                    el.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+                    btn.appendChild(el);
+                    strip.appendChild(btn);
+                });
+                strip.style.display = '';
+            } else {
+                strip.style.display = 'none';
+            }
+        }
+    }
+
+    function selectVariant(variantId) {
+        var data = variantsData[variantId];
+        if (!data) return;
+
+        // Update price
+        var priceEl = document.getElementById('product-price');
+        if (priceEl) priceEl.textContent = '$' + parseFloat(data.price).toFixed(2);
+
+        // Update hidden input
+        var inp = document.getElementById('variant-id-input');
+        if (inp) inp.value = variantId;
+
+        // Update quantity max
+        var qtyInp = document.getElementById('qty-input');
+        if (qtyInp) {
+            qtyInp.max = data.stock;
+            qtyInp.disabled = !data.in_stock;
+            if (data.in_stock && parseInt(qtyInp.value || '1', 10) > data.stock) {
+                qtyInp.value = data.stock;
+            }
+            if (data.in_stock && parseInt(qtyInp.value || '0', 10) < 1) {
+                qtyInp.value = 1;
+            }
+        }
+
+        // Update stock badge
+        var badgeWrap = document.getElementById('stock-badge-wrap');
+        var addBtn    = document.getElementById('add-to-cart-btn');
+        var soldoutHelp = document.getElementById('variant-soldout-help');
+        if (badgeWrap) {
+            if (!data.in_stock) {
+                badgeWrap.innerHTML = '<span class="stock-badge sold-out"><span class="dot"></span> Sold Out</span>';
+                if (addBtn) { addBtn.disabled = true; addBtn.textContent = 'Sold Out'; }
+                if (soldoutHelp) soldoutHelp.hidden = false;
+            } else if (data.stock <= 3) {
+                badgeWrap.innerHTML = '<span class="stock-badge low-stock"><span class="dot"></span> Low Stock — only ' + data.stock + ' left</span>';
+                if (addBtn) { addBtn.disabled = false; addBtn.textContent = 'Add to Cart'; }
+                if (soldoutHelp) soldoutHelp.hidden = true;
+            } else {
+                badgeWrap.innerHTML = '<span class="stock-badge in-stock"><span class="dot"></span> In Stock</span>';
+                if (addBtn) { addBtn.disabled = false; addBtn.textContent = 'Add to Cart'; }
+                if (soldoutHelp) soldoutHelp.hidden = true;
+            }
+        }
+
+        // Update gallery
+        updateGallery(data.images);
+
+        // Update active button
+        document.querySelectorAll('.variant-btn').forEach(function (b) {
+            b.classList.toggle('active', b.dataset.variantId === variantId);
+        });
+    }
+
+    window.selectVariant = selectVariant;
+}());
+</script>
 
 {% endblock %}

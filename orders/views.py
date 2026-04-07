@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
-from catalog.models import Product, ProductStatus
+from catalog.models import Product, ProductStatus, ProductVariant
 from storefront.cart import get_cart, save_cart
 
 from .forms import CheckoutForm
@@ -16,36 +16,57 @@ logger = logging.getLogger(__name__)
 ORDER_SESSION_KEY = "pending_order_id"
 
 
+class CheckoutGatewayView(View):
+    """
+    /checkout/start/ — lets the customer choose guest or sign-in before the form.
+    Already-authenticated users are forwarded directly to /checkout/.
+    """
+
+    def get(self, request):
+        if request.user.is_authenticated:
+            return redirect("checkout")
+        return render(request, "storefront/checkout_start.html")
+
+
 class CheckoutView(View):
     template_name = "storefront/checkout.html"
 
     def _build_cart_items(self, request):
         """
         Return enriched cart items and subtotal, or ([], 0) if cart is empty/invalid.
-        Silently drops products that are no longer active.
+        Silently drops variants/products that are no longer active.
         """
         raw = get_cart(request)
         if not raw:
             return [], Decimal("0.00")
 
-        pks = list(raw.keys())
-        products_by_pk = {
-            str(p.pk): p
-            for p in Product.objects.filter(pk__in=pks, status=ProductStatus.ACTIVE)
-            .select_related("inventory_item")
+        variant_pks = list(raw.keys())
+        variants_by_pk = {
+            str(v.pk): v
+            for v in ProductVariant.objects.filter(pk__in=variant_pks, is_active=True)
+            .select_related("product", "inventory_item")
+            .filter(product__status=ProductStatus.ACTIVE)
         }
 
         items = []
         subtotal = Decimal("0.00")
         for pk_str, entry in raw.items():
-            product = products_by_pk.get(pk_str)
-            if product is None:
+            variant = variants_by_pk.get(pk_str)
+            if variant is None:
                 continue
-            qty = min(entry["qty"], product.inventory_item.quantity_available)
+            stock = variant.available_stock
+            qty = min(entry["qty"], stock)
             if qty <= 0:
                 continue
             price = Decimal(entry["price"])
-            items.append({"product": product, "qty": qty, "price": price})
+            option_label = entry.get("option_label", "")
+            items.append({
+                "product": variant.product,
+                "variant": variant,
+                "option_label": option_label,
+                "qty": qty,
+                "price": price,
+            })
             subtotal += price * qty
 
         return items, subtotal
@@ -100,10 +121,14 @@ class CheckoutView(View):
         for item in items:
             qty = item["qty"]
             price = item["price"]
+            title = item["product"].title
+            if item.get("option_label"):
+                title = f"{title} — {item['option_label']}"
             OrderItem.objects.create(
                 order=order,
                 product=item["product"],
-                title_snapshot=item["product"].title,
+                variant=item["variant"],
+                title_snapshot=title,
                 price_snapshot=price,
                 quantity=qty,
                 line_total=price * qty,
@@ -149,7 +174,14 @@ class CheckoutSuccessView(View):
         if ORDER_SESSION_KEY in request.session:
             del request.session[ORDER_SESSION_KEY]
 
-        return render(request, self.template_name, {"order": order})
+        show_register_prompt = (
+            not request.user.is_authenticated
+            and not request.session.get("hide_register_prompt", False)
+        )
+        return render(request, self.template_name, {
+            "order": order,
+            "show_register_prompt": show_register_prompt,
+        })
 
 
 class CheckoutCancelView(View):

@@ -214,11 +214,15 @@
                             <td style="width:88px; padding-right:1rem;">
                                 <a href="{% url 'storefront:product_detail' item.product.slug %}">
                                     <div class="item-thumb">
-                                        {% if item.product.image %}
-                                            {% cloudinary item.product.image width=144 height=144 crop="fill" quality="auto" fetch_format="auto" class="d-block" %}
+                                        {% with img=item.product.primary_image %}
+                                        {% if img %}
+                                            {% cloudinary img.image width=288 height=288 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
+                                        {% elif item.product.image %}
+                                            {% cloudinary item.product.image width=288 height=288 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
                                         {% else %}
                                             <div class="item-thumb-placeholder">No img</div>
                                         {% endif %}
+                                        {% endwith %}
                                     </div>
                                 </a>
                             </td>
@@ -228,7 +232,9 @@
                                 <a href="{% url 'storefront:product_detail' item.product.slug %}" class="item-title">
                                     {{ item.product.title }}
                                 </a>
-                                {% if item.product.category %}
+                                {% if item.option_label %}
+                                <p class="item-category">{{ item.option_label }}</p>
+                                {% elif item.product.category %}
                                 <p class="item-category">{{ item.product.category.name }}</p>
                                 {% endif %}
                                 {% if item.stock == 0 %}
@@ -240,7 +246,7 @@
 
                             {# Qty update form #}
                             <td style="padding-left:1rem;">
-                                <form method="post" action="{% url 'storefront:cart_update' item.product.pk %}" class="d-flex align-items-center gap-1">
+                                <form method="post" action="{% url 'storefront:cart_update' item.variant.pk %}" class="d-flex align-items-center gap-1">
                                     {% csrf_token %}
                                     <input
                                         type="number"
@@ -263,7 +269,7 @@
 
                             {# Remove #}
                             <td style="padding-left:0.75rem;">
-                                <form method="post" action="{% url 'storefront:cart_remove' item.product.pk %}">
+                                <form method="post" action="{% url 'storefront:cart_remove' item.variant.pk %}">
                                     {% csrf_token %}
                                     <button type="submit" class="btn-remove" title="Remove">✕</button>
                                 </form>
@@ -293,7 +299,7 @@
                         <span>${{ subtotal }}</span>
                     </div>
 
-                    <a href="{% url 'checkout' %}" class="btn-primary-dark d-block text-center mt-4">
+                    <a href="{% url 'checkout_start' %}" class="btn-primary-dark d-block text-center mt-4">
                         Proceed to Checkout
                     </a>
 

@@ -1,0 +1,10 @@
+{% load cloudinary %}
+{% with img=product.primary_image %}
+{% if img %}
+  {% cloudinary img.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
+{% elif product.image %}
+  {% cloudinary product.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
+{% else %}
+  <div class="img-placeholder">No image</div>
+{% endif %}
+{% endwith %}

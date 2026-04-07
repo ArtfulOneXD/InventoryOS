@@ -68,7 +68,17 @@ class Product(BaseModel):
         help_text='Use short, consistent phrasing such as "8 in length" or "2.5 in drop".',
     )
     image = CloudinaryField("image", blank=True, null=True, folder="Assets")
+    cloudinary_folder = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        help_text="Cloudinary asset_folder path for this product's images, e.g. Assets/Necklaces/Eye Necklace",
+    )
     is_one_of_a_kind = models.BooleanField(default=False)
+    color = models.CharField(max_length=100, blank=True, default="")
+    size = models.CharField(max_length=100, blank=True, default="")
+    option_name = models.CharField(max_length=100, blank=True, default="")
+    option_value = models.CharField(max_length=100, blank=True, default="")
     cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     barcode = models.CharField(max_length=64, blank=True, default="")
@@ -85,8 +95,32 @@ class Product(BaseModel):
         return f"{self.title} ({self.sku})"
 
     @property
+    def primary_image(self):
+        """
+        Return the hero image for storefront display, using prefetch cache.
+        Priority: listing-active primary → any listing-active → any primary → first.
+        """
+        imgs = list(self.images.all())
+        for img in imgs:
+            if img.is_primary and img.is_active_listing:
+                return img
+        listing = [img for img in imgs if img.is_active_listing]
+        if listing:
+            return min(listing, key=lambda x: (x.listing_order, x.display_order))
+        for img in imgs:
+            if img.is_primary:
+                return img
+        return imgs[0] if imgs else None
+
+    @property
     def is_sold_out(self) -> bool:
-        """True when no units are available."""
+        """True when no active sellable variant has stock."""
+        variants = getattr(self, "active_variants", None)
+        if variants is None:
+            variants = [variant for variant in self.variants.all() if variant.is_active]
+        if variants:
+            return all(variant.available_stock == 0 for variant in variants)
+
         try:
             return self.inventory_item.quantity_available == 0
         except Exception:
@@ -94,9 +128,97 @@ class Product(BaseModel):
 
     @property
     def is_low_stock(self) -> bool:
-        """True when stock is above zero but at or below the low-stock threshold."""
+        """True when any active sellable variant is above zero but near its threshold."""
+        variants = getattr(self, "active_variants", None)
+        if variants is None:
+            variants = [variant for variant in self.variants.all() if variant.is_active]
+        if variants:
+            for variant in variants:
+                try:
+                    item = variant.inventory_item
+                except Exception:
+                    continue
+                if 0 < item.quantity_available <= item.low_stock_threshold:
+                    return True
+            return False
+
         try:
             item = self.inventory_item
             return 0 < item.quantity_available <= item.low_stock_threshold
         except Exception:
             return False
+
+
+class ProductVariant(BaseModel):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="variants",
+    )
+    sku = models.CharField(max_length=100, unique=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2)
+    option_label = models.CharField(max_length=100, blank=True)
+    option_type = models.CharField(max_length=100, blank=True)
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-is_default", "option_label"]
+
+    def __str__(self):
+        if self.option_label:
+            return f"{self.product.title} — {self.option_label}"
+        return self.product.title
+
+    @property
+    def available_stock(self) -> int:
+        try:
+            return self.inventory_item.quantity_available
+        except Exception:
+            return 0
+
+    @property
+    def is_sold_out(self) -> bool:
+        return self.available_stock == 0
+
+    def save(self, *args, **kwargs):
+        if self.is_default and self.product_id:
+            ProductVariant.objects.filter(
+                product_id=self.product_id,
+                is_default=True,
+            ).exclude(pk=self.pk).update(is_default=False)
+        super().save(*args, **kwargs)
+
+
+class ProductImage(BaseModel):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="images",
+    )
+    image = CloudinaryField("image")
+    is_primary = models.BooleanField(default=False)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    alt_text = models.CharField(max_length=255, blank=True, default="")
+    is_active_listing = models.BooleanField(
+        default=True,
+        help_text="Show this image on the storefront listing.",
+    )
+    listing_order = models.PositiveSmallIntegerField(default=0)
+    is_secondary = models.BooleanField(
+        default=False,
+        help_text="Pinned as the second image in the gallery, regardless of display order.",
+    )
+    variant = models.ForeignKey(
+        "ProductVariant",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="images",
+    )
+
+    class Meta:
+        ordering = ["display_order", "created_at"]
+
+    def __str__(self) -> str:
+        return f"Image for {self.product.title}"

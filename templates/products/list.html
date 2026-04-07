@@ -8,7 +8,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h4 mb-0 fw-semibold">Products</h1>
-    <a href="{% url 'dashboard:product_add' %}" class="btn btn-dark btn-sm">+ Add Product</a>
+    <a href="{% url 'dashboard:product_category_select' %}" class="btn btn-dark btn-sm">+ Add Product</a>
 </div>
 
 {# Search and filters #}
@@ -38,7 +38,8 @@
             <option value="ACTIVE"   {% if status_filter == "ACTIVE"   %}selected{% endif %}>Active</option>
             <option value="DRAFT"    {% if status_filter == "DRAFT"    %}selected{% endif %}>Draft</option>
             <option value="ARCHIVED" {% if status_filter == "ARCHIVED" %}selected{% endif %}>Archived</option>
-            <option value="sold_out" {% if status_filter == "sold_out" %}selected{% endif %}>Sold Out</option>
+            <option value="low_stock" {% if status_filter == "low_stock" %}selected{% endif %}>Low Stock Variants</option>
+            <option value="sold_out" {% if status_filter == "sold_out" %}selected{% endif %}>Sold Out Products</option>
         </select>
     </div>
     <div class="col-12 col-md-2 d-flex gap-2">
@@ -62,7 +63,7 @@
                     <th>Title</th>
                     <th>SKU</th>
                     <th>Category</th>
-                    <th class="text-end">Qty</th>
+                    <th>Stock by Variant</th>
                     <th class="text-end">Price</th>
                     <th>Status</th>
                     <th class="pe-3"></th>
@@ -72,28 +73,42 @@
                 {% for product in products %}
                 <tr>
                     <td class="ps-3">
-                        {% if product.image %}
-                            {% cloudinary product.image width=60 height=60 crop="fill" class="rounded" %}
-                        {% else %}
-                            <div class="bg-light border rounded d-flex align-items-center justify-content-center text-muted"
-                                 style="width:60px; height:60px; font-size:0.7rem;">
-                                No img
-                            </div>
-                        {% endif %}
+                        <a href="{% url 'dashboard:product_edit' product.pk %}">
+                            {% if product.image %}
+                                {% cloudinary product.image width=60 height=60 crop="fill" class="rounded" %}
+                            {% else %}
+                                <div class="bg-light border rounded d-flex align-items-center justify-content-center text-muted"
+                                     style="width:60px; height:60px; font-size:0.7rem;">
+                                    No img
+                                </div>
+                            {% endif %}
+                        </a>
                     </td>
-                    <td class="fw-medium">{{ product.title }}</td>
+                    <td class="fw-medium">
+                        <a href="{% url 'dashboard:product_edit' product.pk %}" class="text-dark text-decoration-none">
+                            {{ product.title }}
+                        </a>
+                    </td>
                     <td><code class="text-muted small">{{ product.sku }}</code></td>
                     <td class="text-muted">{{ product.category.name|default:"—" }}</td>
-                    <td class="text-end">
-                        {% with qty=product.inventory_item.quantity_available %}
-                            {% if qty == 0 %}
-                                <span class="text-danger fw-semibold">0</span>
-                            {% elif product.inventory_item.is_low_stock %}
-                                <span class="text-warning fw-semibold">{{ qty }}</span>
-                            {% else %}
-                                {{ qty }}
-                            {% endif %}
-                        {% endwith %}
+                    <td>
+                        <div class="d-flex flex-column gap-1">
+                            {% for variant in product.variant_stock_summary %}
+                            <div class="small">
+                                <span class="text-muted">{{ variant.label }}:</span>
+                                {% if variant.is_sold_out %}
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">0 sold out</span>
+                                {% elif variant.is_low_stock %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ variant.qty }} low</span>
+                                {% else %}
+                                    <span class="fw-medium">{{ variant.qty }}</span>
+                                {% endif %}
+                                <code class="ms-1">{{ variant.sku }}</code>
+                            </div>
+                            {% empty %}
+                            <span class="text-muted small">No active variants</span>
+                            {% endfor %}
+                        </div>
                     </td>
                     <td class="text-end">
                         {% if product.price %}${{ product.price }}{% else %}<span class="text-muted">—</span>{% endif %}

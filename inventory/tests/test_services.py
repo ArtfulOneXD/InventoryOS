@@ -6,10 +6,10 @@ from django.contrib.auth import get_user_model
 from django.db import close_old_connections, connections
 from django.test import TestCase, TransactionTestCase
 
-from catalog.models import Product, ProductStatus
+from catalog.models import Product, ProductStatus, ProductVariant
 from inventory.exceptions import InsufficientStockError
 from inventory.models import InventoryItem, InventoryLedger, InventoryReason
-from inventory.services import adjust_stock, receive_stock, sell_stock
+from inventory.services import adjust_stock, adjust_stock_variant, receive_stock, sell_stock
 
 
 class InventoryServiceTests(TestCase):
@@ -136,6 +136,34 @@ class InventoryServiceTests(TestCase):
         self.inventory_item.refresh_from_db()
         self.assertEqual(self.inventory_item.quantity_available, 10)
         self.assertEqual(InventoryLedger.objects.count(), 0)
+
+    def test_variant_stock_adjustment_writes_product_snapshot_to_ledger(self):
+        variant = ProductVariant.objects.create(
+            product=self.product,
+            sku="PHASE1-001-BLUE",
+            price=Decimal("21.99"),
+            option_label="Blue",
+            option_type="Color",
+        )
+        InventoryItem.objects.create(
+            variant=variant,
+            quantity_available=4,
+            low_stock_threshold=1,
+        )
+
+        inventory_item = adjust_stock_variant(
+            variant=variant,
+            delta=-1,
+            reason=InventoryReason.MANUAL_ADJUSTMENT,
+            actor=self.user,
+            note="variant count correction",
+        )
+
+        ledger_entry = InventoryLedger.objects.get()
+        self.assertEqual(inventory_item.quantity_available, 3)
+        self.assertEqual(ledger_entry.product, self.product)
+        self.assertEqual(ledger_entry.variant, variant)
+        self.assertEqual(ledger_entry.sku_snapshot, variant.sku)
 
 
 class SellStockConcurrencyTests(TransactionTestCase):

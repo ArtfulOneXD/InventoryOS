@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from inventory.models import InventoryItem
 
-from .models import Category, Product, Supplier
+from .models import Category, Product, ProductImage, ProductVariant, Supplier
 
 
 @admin.register(Category)
@@ -19,6 +19,22 @@ class SupplierAdmin(admin.ModelAdmin):
     search_help_text = "Search source or maker by name, email, or phone."
 
 
+@admin.register(ProductImage)
+class ProductImageAdmin(admin.ModelAdmin):
+    list_display = ("product", "is_primary", "display_order", "created_at")
+    readonly_fields = ("product", "image", "is_primary", "display_order", "alt_text", "created_at")
+    has_add_permission = lambda self, request: False
+    has_change_permission = lambda self, request, obj=None: False
+    has_delete_permission = lambda self, request, obj=None: False
+
+
+class ProductVariantInline(admin.TabularInline):
+    model = ProductVariant
+    extra = 0
+    fields = ["sku", "price", "option_label", "option_type", "is_active", "is_default"]
+    show_change_link = True
+
+
 class InventoryItemInline(admin.StackedInline):
     model = InventoryItem
     extra = 0
@@ -29,7 +45,7 @@ class InventoryItemInline(admin.StackedInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    inlines = [InventoryItemInline]
+    inlines = [InventoryItemInline, ProductVariantInline]
     list_select_related = ("category", "supplier")
     list_display = (
         "title",

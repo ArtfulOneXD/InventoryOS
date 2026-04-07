@@ -1,0 +1,87 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}My Account — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+{% include "account/base_account.html" %}
+{% endblock %}
+
+{% block content %}
+<section class="acct-section">
+<div class="container">
+
+    <p class="section-label">Your Account</p>
+    <h1 class="acct-page-title">Welcome back, {{ request.user.first_name|default:request.user.email }}</h1>
+
+    <div class="acct-layout">
+
+        {# ── Sidebar ── #}
+        <nav class="acct-sidebar">
+            <a href="{% url 'account_home' %}" class="acct-sidebar-link active">Overview</a>
+            <a href="{% url 'account_orders' %}" class="acct-sidebar-link">Orders</a>
+            <a href="{% url 'account_profile' %}" class="acct-sidebar-link">Profile</a>
+            <a href="{% url 'account_address' %}" class="acct-sidebar-link">Address</a>
+        </nav>
+
+        {# ── Main content ── #}
+        <div>
+
+            {# Recent orders #}
+            <div class="acct-card">
+                <p class="acct-card-title">Recent Orders</p>
+
+                {% if recent_orders %}
+                    {% for order in recent_orders %}
+                    <div class="order-row">
+                        <div>
+                            <a href="{% url 'account_order_detail' order.order_number %}" class="order-number-link">{{ order.order_number }}</a>
+                            <div style="font-size:0.78rem;color:#a8a29e;margin-top:0.15rem;">{{ order.created_at|date:"N j, Y" }}</div>
+                        </div>
+                        <div>{% include "account/_status_badge.html" with status=order.status %}</div>
+                        <div style="font-weight:600;color:#1c1917;">${{ order.subtotal }}</div>
+                        <div><a href="{% url 'account_order_detail' order.order_number %}" style="font-size:0.8rem;color:#78716c;text-decoration:underline;">View</a></div>
+                    </div>
+                    {% endfor %}
+
+                    {% if recent_orders|length == 3 %}
+                    <div style="margin-top:1rem;">
+                        <a href="{% url 'account_orders' %}" style="font-size:0.82rem;color:#78716c;text-decoration:underline;">View all orders</a>
+                    </div>
+                    {% endif %}
+
+                {% else %}
+                <div class="acct-empty">
+                    <p>No orders yet.</p>
+                    <a href="{% url 'storefront:shop' %}">Start shopping →</a>
+                </div>
+                {% endif %}
+            </div>
+
+            {# Account summary #}
+            <div class="acct-card">
+                <p class="acct-card-title">Account</p>
+                <div style="font-size:0.875rem;color:#44403c;line-height:1.8;">
+                    <div><strong>Name:</strong> {{ request.user.get_full_name|default:"—" }}</div>
+                    <div><strong>Email:</strong> {{ request.user.email }}</div>
+                    {% if request.user.has_saved_address %}
+                    <div style="margin-top:0.5rem;"><strong>Saved address:</strong><br>
+                        {{ request.user.address_line1 }}{% if request.user.address_line2 %}, {{ request.user.address_line2 }}{% endif %}<br>
+                        {{ request.user.city }}, {{ request.user.state }} {{ request.user.postal_code }}<br>
+                        {{ request.user.country }}
+                    </div>
+                    {% else %}
+                    <div style="margin-top:0.5rem;color:#a8a29e;">No saved address. <a href="{% url 'account_address' %}" style="color:#78716c;text-decoration:underline;">Add one</a></div>
+                    {% endif %}
+                </div>
+                <div style="margin-top:1.25rem;display:flex;gap:1rem;flex-wrap:wrap;">
+                    <a href="{% url 'account_profile' %}" style="font-size:0.82rem;color:#78716c;text-decoration:underline;">Edit profile</a>
+                    <a href="{% url 'account_address' %}" style="font-size:0.82rem;color:#78716c;text-decoration:underline;">Manage address</a>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+</section>
+{% endblock %}

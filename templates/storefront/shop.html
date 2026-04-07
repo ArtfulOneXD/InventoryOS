@@ -21,44 +21,44 @@
         margin-bottom: 1.25rem;
     }
 
-    .filter-bar {
+    .filter-row {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
         align-items: center;
+        margin-bottom: 0.75rem;
     }
 
-    .cat-pill {
-        display: inline-block;
-        padding: 0.35rem 0.9rem;
+    .filter-select {
+        padding: 0.35rem 0.75rem;
         border: 1px solid #e8e3dc;
-        border-radius: 20px;
+        border-radius: 8px;
+        font-family: inherit;
         font-size: 0.8125rem;
-        font-weight: 500;
-        color: #78716c;
-        background: #fff;
-        text-decoration: none;
-        transition: all 0.12s;
-    }
-
-    .cat-pill:hover {
-        border-color: #a8a29e;
         color: #1c1917;
+        background: #fff;
+        cursor: pointer;
+        outline: none;
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23a8a29e'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.6rem center;
+        padding-right: 1.75rem;
+        transition: border-color 0.12s;
     }
 
-    .cat-pill.active {
-        background-color: #1c1917;
-        border-color: #1c1917;
-        color: #fff;
-    }
+    .filter-select:focus { border-color: #a8a29e; }
+    .filter-select.active { border-color: #1c1917; font-weight: 600; }
 
     .search-wrap {
         position: relative;
+        min-width: 200px;
+        max-width: 280px;
+        flex: 1;
     }
 
-    .search-wrap input {
-        padding-left: 2.25rem;
-    }
+    .search-wrap input { padding-left: 2.25rem; }
 
     .search-icon {
         position: absolute;
@@ -70,10 +70,57 @@
         font-size: 0.875rem;
     }
 
+    .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .tag-group-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #a8a29e;
+        margin-right: 0.25rem;
+        white-space: nowrap;
+    }
+
+    .tag-btn {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #78716c;
+        background: #fff;
+        cursor: pointer;
+        transition: all 0.12s;
+        white-space: nowrap;
+    }
+
+    .tag-btn:hover { border-color: #a8a29e; color: #1c1917; }
+    .tag-btn.active { background: #1c1917; border-color: #1c1917; color: #fff; }
+
     .results-meta {
         font-size: 0.8125rem;
         color: #a8a29e;
     }
+
+    .clear-link {
+        font-size: 0.8125rem;
+        color: #a8a29e;
+        text-decoration: none;
+        padding: 0.3rem 0.875rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 20px;
+        transition: all 0.12s;
+    }
+
+    .clear-link:hover { border-color: #a8a29e; color: #1c1917; }
 </style>
 {% endblock %}
 
@@ -83,32 +130,90 @@
     <div class="container">
         <h1 class="shop-title">Shop</h1>
 
-        <form method="get" class="filter-bar">
-            {# Category pills #}
-            <a href="{% url 'storefront:shop' %}{% if search %}?search={{ search }}{% endif %}"
-               class="cat-pill {% if not category_slug %}active{% endif %}">All</a>
-            {% for cat in categories %}
-            <a href="?category={{ cat.slug }}{% if search %}&search={{ search }}{% endif %}"
-               class="cat-pill {% if cat.slug == category_slug %}active{% endif %}">{{ cat.name }}</a>
-            {% endfor %}
+        <form method="get" id="filter-form">
 
-            {# Search #}
-            <div class="search-wrap ms-auto" style="min-width:200px; max-width:280px; flex:1;">
-                <span class="search-icon">⌕</span>
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ search }}"
-                    class="sf-input"
-                    placeholder="Search…"
-                    {% if category_slug %}
-                    form="search-form"
-                    {% endif %}
-                >
-                {% if category_slug %}
-                <input type="hidden" name="category" value="{{ category_slug }}">
+            {# ── Row 1: dropdowns + search ── #}
+            <div class="filter-row">
+
+                <select name="category" class="filter-select {% if category_slug %}active{% endif %}" onchange="this.form.submit()">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.slug }}" {% if cat.slug == category_slug %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+
+                {% if colors %}
+                <select name="color" id="color-select" class="filter-select {% if color_filter %}active{% endif %}" onchange="syncTagsFromSelect('color'); this.form.submit()">
+                    <option value="">All Colors</option>
+                    {% for c in colors %}
+                    <option value="{{ c }}" {% if c == color_filter %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+
+                {% if sizes %}
+                <select name="size" id="size-select" class="filter-select {% if size_filter %}active{% endif %}" onchange="syncTagsFromSelect('size'); this.form.submit()">
+                    <option value="">All Sizes</option>
+                    {% for s in sizes %}
+                    <option value="{{ s }}" {% if s == size_filter %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+
+                {% if search %}
+                <input type="hidden" name="search" value="{{ search }}">
+                {% endif %}
+
+                <div class="search-wrap ms-auto">
+                    <span class="search-icon">⌕</span>
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ search }}"
+                        class="sf-input"
+                        placeholder="Search…"
+                    >
+                    {% if category_slug %}<input type="hidden" name="category" value="{{ category_slug }}">{% endif %}
+                    {% if color_filter %}<input type="hidden" name="color" value="{{ color_filter }}">{% endif %}
+                    {% if size_filter %}<input type="hidden" name="size" value="{{ size_filter }}">{% endif %}
+                </div>
+            </div>
+
+            {# ── Row 2: tag pills ── #}
+            {% if colors or sizes %}
+            <div class="tag-row">
+                {% if colors %}
+                <span class="tag-group-label">Color:</span>
+                {% for c in colors %}
+                <button
+                    type="button"
+                    class="tag-btn {% if c == color_filter %}active{% endif %}"
+                    data-filter="color"
+                    data-value="{{ c }}"
+                    onclick="toggleTag(this, 'color')"
+                >{{ c }}</button>
+                {% endfor %}
+                {% endif %}
+
+                {% if colors and sizes %}
+                <span style="color:#e8e3dc; margin: 0 0.25rem;">|</span>
+                {% endif %}
+
+                {% if sizes %}
+                <span class="tag-group-label">Size:</span>
+                {% for s in sizes %}
+                <button
+                    type="button"
+                    class="tag-btn {% if s == size_filter %}active{% endif %}"
+                    data-filter="size"
+                    data-value="{{ s }}"
+                    onclick="toggleTag(this, 'size')"
+                >{{ s }}</button>
+                {% endfor %}
                 {% endif %}
             </div>
+            {% endif %}
+
         </form>
     </div>
 </section>
@@ -120,9 +225,11 @@
             {{ products|length }} item{{ products|length|pluralize }}
             {% if search %} for "<strong>{{ search }}</strong>"{% endif %}
             {% if category_slug %} in <strong>{{ category_slug }}</strong>{% endif %}
+            {% if color_filter %} · Color: <strong>{{ color_filter }}</strong>{% endif %}
+            {% if size_filter %} · Size: <strong>{{ size_filter }}</strong>{% endif %}
         </p>
-        {% if search or category_slug %}
-        <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft" style="padding:0.3rem 0.875rem; font-size:0.8125rem;">Clear</a>
+        {% if search or category_slug or color_filter or size_filter %}
+        <a href="{% url 'storefront:shop' %}" class="clear-link">Clear all filters</a>
         {% endif %}
     </div>
 
@@ -132,11 +239,7 @@
         <div class="col-6 col-md-4 col-lg-3">
             <a href="{% url 'storefront:product_detail' product.slug %}" class="product-card">
                 <div class="img-wrap">
-                    {% if product.image %}
-                        {% cloudinary product.image width=400 height=400 crop="fill" quality="auto" fetch_format="auto" class="d-block" %}
-                    {% else %}
-                        <div class="img-placeholder">No image</div>
-                    {% endif %}
+                    {% include "storefront/_product_card_image.html" with product=product %}
                     {% if product.is_sold_out %}
                         <span class="badge-sold-out">Sold Out</span>
                     {% elif product.is_low_stock %}
@@ -160,5 +263,39 @@
     {% endif %}
 
 </section>
+
+<script>
+(function () {
+    function getParams() {
+        return new URLSearchParams(window.location.search);
+    }
+
+    function toggleTag(btn, filterKey) {
+        var value = btn.dataset.value;
+        var isActive = btn.classList.contains('active');
+        var params = getParams();
+
+        if (isActive) {
+            params.delete(filterKey);
+        } else {
+            params.set(filterKey, value);
+        }
+
+        window.location.href = '?' + params.toString();
+    }
+
+    function syncTagsFromSelect(filterKey) {
+        var sel = document.getElementById(filterKey + '-select');
+        if (!sel) return;
+        var value = sel.value;
+        document.querySelectorAll('.tag-btn[data-filter="' + filterKey + '"]').forEach(function (btn) {
+            btn.classList.toggle('active', btn.dataset.value === value && value !== '');
+        });
+    }
+
+    window.toggleTag = toggleTag;
+    window.syncTagsFromSelect = syncTagsFromSelect;
+}());
+</script>
 
 {% endblock %}

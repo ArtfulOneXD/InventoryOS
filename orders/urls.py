@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("checkout/start/", views.CheckoutGatewayView.as_view(), name="checkout_start"),
     path("checkout/", views.CheckoutView.as_view(), name="checkout"),
     path("checkout/success/", views.CheckoutSuccessView.as_view(), name="checkout_success"),
     path("checkout/cancel/", views.CheckoutCancelView.as_view(), name="checkout_cancel"),

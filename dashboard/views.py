@@ -1,19 +1,39 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.db.models import F, Q
+from django.db import transaction
+from django.db.models import F, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 from django.views.generic import TemplateView, View
 
 from catalog.cloudinary_utils import upload_product_image
-from catalog.models import Category, Product, ProductStatus
-from inventory.exceptions import InsufficientStockError
+from catalog.image_services import (
+    add_product_image,
+    add_to_listing,
+    cloudinary_folder_has_images,
+    delete_product_image,
+    ensure_variant_cloudinary_folder,
+    list_variant_cloudinary_folders,
+    remove_from_listing,
+    reorder_images,
+    reorder_listing_images,
+    set_primary_image,
+    set_secondary_image,
+    sync_images_from_cloudinary,
+    sync_variant_images_from_cloudinary,
+)
+from catalog.models import Category, Product, ProductImage, ProductStatus, ProductVariant
+from inventory.exceptions import InsufficientStockError, InvalidStockQuantityError
 from inventory.models import InventoryItem, InventoryLedger
-from inventory.services import sell_stock
-from orders.models import Order
+from inventory.services import adjust_stock_variant, sell_stock_variant
+from orders.models import Order, OrderStatus
 from users.mixins import StaffRequiredMixin
 
-from .forms import ProductForm, RecordSaleForm, UserCreateForm
+from .forms import ProductForm, RecordSaleForm, UserCreateForm, VariantForm, VariantStockAdjustmentForm
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -33,6 +53,93 @@ def _unique_slug(title, exclude_pk=None):
         n += 1
 
 
+VARIANT_SKU_SUFFIX_MAP = {
+    "BLACK": "BLK",
+    "BLUE": "BLU",
+    "GOLD": "GLD",
+    "GOLDEN": "GLD",
+    "GREEN": "GRN",
+    "GREY": "GRY",
+    "GRAY": "GRY",
+    "METALLIC": "MET",
+    "ORANGE-GREY": "ORG-GRY",
+    "ORANGE-GRAY": "ORG-GRY",
+    "PEACOCK-BLUE": "PCK-BLU",
+    "RED": "RED",
+    "RED-GREY": "RED-GRY",
+    "RED-GRAY": "RED-GRY",
+    "WHITE": "WHT",
+}
+
+
+def _variant_sku_base(product):
+    sku = product.sku or slugify(product.title).upper()
+    parts = sku.split("-")
+    if len(parts) > 2 and parts[-1].upper() in set(VARIANT_SKU_SUFFIX_MAP) | set(VARIANT_SKU_SUFFIX_MAP.values()):
+        return "-".join(parts[:-1])
+    return sku
+
+
+def _variant_sku_suffix(label):
+    suffix = slugify(label).upper()
+    return VARIANT_SKU_SUFFIX_MAP.get(suffix, suffix)
+
+
+def _unique_variant_sku(product, label):
+    suffix = _variant_sku_suffix(label)
+    base = _variant_sku_base(product)
+    sku = f"{base}-{suffix}" if suffix else base
+    candidate = sku
+    n = 1
+    while ProductVariant.objects.filter(sku=candidate).exists():
+        candidate = f"{sku}-{n}"
+        n += 1
+    return candidate
+
+
+def _active_variant_queryset():
+    return ProductVariant.objects.filter(is_active=True).select_related("inventory_item")
+
+
+def _variant_stock_rows(product):
+    variants = getattr(product, "active_variants", None)
+    if variants is None:
+        variants = product.variants.filter(is_active=True).select_related("inventory_item")
+
+    rows = []
+    for variant in variants:
+        try:
+            item = variant.inventory_item
+            qty = item.quantity_available
+            threshold = item.low_stock_threshold
+        except Exception:
+            qty = 0
+            threshold = 0
+        rows.append({
+            "label": variant.option_label or "default",
+            "sku": variant.sku,
+            "qty": qty,
+            "is_sold_out": qty == 0,
+            "is_low_stock": 0 < qty <= threshold,
+        })
+    return rows
+
+
+def _attach_variant_stock_summary(products):
+    for product in products:
+        rows = _variant_stock_rows(product)
+        product.variant_stock_summary = rows
+        product.variant_stock_total = sum(row["qty"] for row in rows)
+        product.has_variant_low_stock = any(row["is_low_stock"] for row in rows)
+        product.has_variant_sold_out = any(row["is_sold_out"] for row in rows)
+        product.all_variants_sold_out = bool(rows) and all(row["is_sold_out"] for row in rows)
+    return products
+
+
+def _product_uses_variant_stock(product):
+    return product.variants.exclude(option_label="").exists()
+
+
 # ── Dashboard home ────────────────────────────────────────────────────────────
 
 class HomeView(StaffRequiredMixin, TemplateView):
@@ -47,14 +154,17 @@ class HomeView(StaffRequiredMixin, TemplateView):
 
         ctx["total_active"] = len(active_ids)
 
-        ctx["low_stock_count"] = InventoryItem.objects.filter(
-            product_id__in=active_ids,
+        active_variant_items = InventoryItem.objects.filter(
+            variant__product_id__in=active_ids,
+            variant__is_active=True,
+        )
+
+        ctx["low_stock_count"] = active_variant_items.filter(
             quantity_available__gt=0,
             quantity_available__lte=F("low_stock_threshold"),
         ).count()
 
-        ctx["sold_out_count"] = InventoryItem.objects.filter(
-            product_id__in=active_ids,
+        ctx["sold_out_count"] = active_variant_items.filter(
             quantity_available=0,
         ).count()
 
@@ -62,6 +172,19 @@ class HomeView(StaffRequiredMixin, TemplateView):
             InventoryLedger.objects
             .select_related("product", "actor")
             .order_by("-created_at")[:10]
+        )
+
+        now = timezone.now()
+        ctx["revenue_this_month"] = (
+            Order.objects.filter(
+                status=OrderStatus.PAID,
+                created_at__year=now.year,
+                created_at__month=now.month,
+            ).aggregate(total=Sum("subtotal"))["total"] or Decimal("0.00")
+        )
+
+        ctx["recent_orders"] = (
+            Order.objects.order_by("-created_at")[:5]
         )
 
         return ctx
@@ -74,7 +197,9 @@ class ProductListView(StaffRequiredMixin, View):
 
     def get(self, request):
         qs = Product.objects.select_related(
-            "category", "inventory_item"
+            "category"
+        ).prefetch_related(
+            Prefetch("variants", queryset=_active_variant_queryset(), to_attr="active_variants")
         ).order_by("title")
 
         search = request.GET.get("q", "").strip()
@@ -83,22 +208,32 @@ class ProductListView(StaffRequiredMixin, View):
 
         if search:
             qs = qs.filter(
-                Q(title__icontains=search) | Q(sku__icontains=search)
-            )
+                Q(title__icontains=search)
+                | Q(sku__icontains=search)
+                | Q(variants__sku__icontains=search)
+                | Q(variants__option_label__icontains=search)
+            ).distinct()
 
         if category_filter:
             qs = qs.filter(category_id=category_filter)
 
-        if status_filter == "sold_out":
-            qs = qs.filter(
-                status=ProductStatus.ACTIVE,
-                inventory_item__quantity_available=0,
-            )
-        elif status_filter:
+        if status_filter and status_filter not in {"sold_out", "low_stock"}:
             qs = qs.filter(status=status_filter)
 
+        products = _attach_variant_stock_summary(list(qs))
+        if status_filter == "sold_out":
+            products = [
+                product for product in products
+                if product.status == ProductStatus.ACTIVE and product.all_variants_sold_out
+            ]
+        elif status_filter == "low_stock":
+            products = [
+                product for product in products
+                if product.status == ProductStatus.ACTIVE and product.has_variant_low_stock
+            ]
+
         return render(request, self.template_name, {
-            "products": qs,
+            "products": products,
             "categories": Category.objects.order_by("name"),
             "search": search,
             "category_filter": category_filter,
@@ -112,14 +247,7 @@ class LowStockView(StaffRequiredMixin, View):
     template_name = "products/low_stock.html"
 
     def get(self, request):
-        qs = Product.objects.filter(
-            status=ProductStatus.ACTIVE,
-            inventory_item__quantity_available__lte=F("inventory_item__low_stock_threshold"),
-        ).select_related(
-            "category", "inventory_item"
-        ).order_by("inventory_item__quantity_available", "title")
-
-        return render(request, self.template_name, {"products": qs})
+        return redirect(f"{reverse('dashboard:product_list')}?status=low_stock")
 
 
 # ── Record sale ───────────────────────────────────────────────────────────────
@@ -131,7 +259,17 @@ class RecordSaleView(StaffRequiredMixin, View):
         form = RecordSaleForm()
         product_pk = request.GET.get("product")
         if product_pk:
-            form.initial["product"] = product_pk
+            default_variant = (
+                ProductVariant.objects.filter(
+                    product_id=product_pk,
+                    product__status=ProductStatus.ACTIVE,
+                    is_active=True,
+                )
+                .order_by("-is_default", "option_label")
+                .first()
+            )
+            if default_variant:
+                form.initial["variant"] = default_variant.pk
         return render(request, self.template_name, {"form": form})
 
     def post(self, request):
@@ -139,28 +277,31 @@ class RecordSaleView(StaffRequiredMixin, View):
         if not form.is_valid():
             return render(request, self.template_name, {"form": form})
 
-        product = form.cleaned_data["product"]
+        variant = form.cleaned_data["variant"]
         quantity = form.cleaned_data["quantity"]
         sale_channel = form.cleaned_data["sale_channel"]
         note = form.cleaned_data.get("note", "")
 
         try:
-            sell_stock(
-                product_id=product.id,
+            sell_stock_variant(
+                variant=variant,
                 quantity=quantity,
                 actor=request.user,
                 note=note,
                 sale_channel=sale_channel,
             )
             channel_display = dict(form.fields["sale_channel"].choices)[sale_channel]
+            item_name = variant.product.title
+            if variant.option_label:
+                item_name = f"{item_name} — {variant.option_label}"
             messages.success(
                 request,
-                f'Sold {quantity}× "{product.title}" via {channel_display}.',
+                f'Sold {quantity}× "{item_name}" via {channel_display}.',
             )
             return redirect("dashboard:record_sale")
         except InsufficientStockError:
             try:
-                available = product.inventory_item.quantity_available
+                available = variant.inventory_item.quantity_available
             except Exception:
                 available = 0
             form.add_error(
@@ -170,26 +311,69 @@ class RecordSaleView(StaffRequiredMixin, View):
             return render(request, self.template_name, {"form": form})
 
 
-# ── Add product ───────────────────────────────────────────────────────────────
+# ── Add product — step 1: category picker ────────────────────────────────────
+
+class ProductCategorySelectView(StaffRequiredMixin, View):
+    template_name = "products/add_step1.html"
+
+    def get(self, request):
+        return render(request, self.template_name, {
+            "categories": Category.objects.order_by("name"),
+        })
+
+    def post(self, request):
+        # Existing category selected via card button.
+        category_id = request.POST.get("category_id", "").strip()
+        if category_id:
+            category = get_object_or_404(Category, pk=category_id)
+            return redirect("dashboard:product_add", category_pk=category.pk)
+
+        # New category typed in the text input.
+        new_name = request.POST.get("new_category_name", "").strip()
+        if new_name:
+            slug = slugify(new_name)
+            # Make slug unique.
+            base_slug = slug
+            n = 1
+            while Category.objects.filter(slug=slug).exists():
+                slug = f"{base_slug}-{n}"
+                n += 1
+            category, created = Category.objects.get_or_create(
+                name__iexact=new_name,
+                defaults={"name": new_name, "slug": slug},
+            )
+            return redirect("dashboard:product_add", category_pk=category.pk)
+
+        messages.error(request, "Please select a category or enter a new one.")
+        return render(request, self.template_name, {
+            "categories": Category.objects.order_by("name"),
+        })
+
+
+# ── Add product — step 2: product details ─────────────────────────────────────
 
 class ProductAddView(StaffRequiredMixin, View):
     template_name = "products/add.html"
 
-    def get(self, request):
-        return render(request, self.template_name, {"form": ProductForm()})
+    def get(self, request, category_pk):
+        category = get_object_or_404(Category, pk=category_pk)
+        form = ProductForm(initial={"category": category})
+        return render(request, self.template_name, {"form": form, "category": category})
 
-    def post(self, request):
+    def post(self, request, category_pk):
+        category = get_object_or_404(Category, pk=category_pk)
         form = ProductForm(request.POST, request.FILES)
         if not form.is_valid():
-            return render(request, self.template_name, {"form": form})
+            return render(request, self.template_name, {"form": form, "category": category})
 
         product = form.save(commit=False)
         product.slug = _unique_slug(product.title)
+        # Ensure category is always the one chosen in step 1.
+        product.category = category
 
         image_file = form.cleaned_data.get("image_upload")
         if image_file:
-            category_name = product.category.name if product.category else "Uncategorized"
-            product.image = upload_product_image(image_file, category_name, product.title)
+            product.image = upload_product_image(image_file, category.name, product.title)
 
         product.save()
 
@@ -215,18 +399,30 @@ class ProductEditView(StaffRequiredMixin, View):
 
     def get(self, request, pk):
         product, item = self._get_product_and_item(pk)
+        uses_variant_stock = _product_uses_variant_stock(product)
         form = ProductForm(
             instance=product,
+            include_inventory=not uses_variant_stock,
             initial={
                 "quantity": item.quantity_available,
                 "low_stock_threshold": item.low_stock_threshold,
             },
         )
-        return render(request, self.template_name, {"form": form, "product": product})
+        variants = product.variants.select_related("inventory_item").order_by("-is_default", "option_label")
+        return render(request, self.template_name, {
+            "form": form,
+            "product": product,
+            "variants": variants,
+            "variant_form": VariantForm(),
+            "uses_variant_stock": uses_variant_stock,
+            "gallery_images": product.images.select_related("variant").order_by("display_order", "created_at"),
+            "listing_images": product.images.select_related("variant").filter(is_active_listing=True).order_by("listing_order", "created_at"),
+        })
 
     def post(self, request, pk):
         product, item = self._get_product_and_item(pk)
         action = request.POST.get("_action", "save")
+        uses_variant_stock = _product_uses_variant_stock(product)
 
         # Archive / restore shortcuts — no full form validation needed.
         if action == "archive":
@@ -241,9 +437,23 @@ class ProductEditView(StaffRequiredMixin, View):
             messages.success(request, f'"{product.title}" restored to Draft.')
             return redirect("dashboard:product_edit", pk=product.pk)
 
-        form = ProductForm(request.POST, request.FILES, instance=product)
+        form = ProductForm(
+            request.POST,
+            request.FILES,
+            instance=product,
+            include_inventory=not uses_variant_stock,
+        )
         if not form.is_valid():
-            return render(request, self.template_name, {"form": form, "product": product})
+            variants = product.variants.select_related("inventory_item").order_by("-is_default", "option_label")
+            return render(request, self.template_name, {
+                "form": form,
+                "product": product,
+                "variants": variants,
+                "variant_form": VariantForm(),
+                "uses_variant_stock": uses_variant_stock,
+                "gallery_images": product.images.select_related("variant").order_by("display_order", "created_at"),
+                "listing_images": product.images.select_related("variant").filter(is_active_listing=True).order_by("listing_order", "created_at"),
+            })
 
         product = form.save(commit=False)
         product.slug = _unique_slug(product.title, exclude_pk=product.pk)
@@ -255,9 +465,10 @@ class ProductEditView(StaffRequiredMixin, View):
 
         product.save()
 
-        item.quantity_available = form.cleaned_data["quantity"]
-        item.low_stock_threshold = form.cleaned_data["low_stock_threshold"]
-        item.save(update_fields=["quantity_available", "low_stock_threshold", "updated_at"])
+        if not uses_variant_stock:
+            item.quantity_available = form.cleaned_data["quantity"]
+            item.low_stock_threshold = form.cleaned_data["low_stock_threshold"]
+            item.save(update_fields=["quantity_available", "low_stock_threshold", "updated_at"])
 
         messages.success(request, f'"{product.title}" saved.')
         return redirect("dashboard:product_edit", pk=product.pk)
@@ -333,3 +544,427 @@ class OrderDetailView(StaffRequiredMixin, View):
             order_number=order_number,
         )
         return render(request, self.template_name, {"order": order})
+
+
+# ── Product image management ──────────────────────────────────────────────────
+
+class ProductImageUploadView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+        files = request.FILES.getlist("images")
+        if not files:
+            messages.warning(request, "No files selected.")
+            return redirect("dashboard:product_edit", pk=pk)
+
+        uploaded = 0
+        errors = []
+        for f in files:
+            try:
+                add_product_image(product, f)
+                uploaded += 1
+            except Exception as exc:
+                errors.append(f"{f.name}: {exc}")
+
+        if uploaded:
+            messages.success(request, f"{uploaded} image{'s' if uploaded != 1 else ''} uploaded.")
+        for err in errors:
+            messages.error(request, f"Upload failed — {err}")
+
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageSetPrimaryView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            set_primary_image(image_id, product)
+            messages.success(request, "Primary image updated.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageSetSecondaryView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            set_secondary_image(image_id, product)
+            messages.success(request, "Secondary image updated.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageDeleteView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            delete_product_image(image_id, product)
+            messages.success(request, "Image deleted.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageReorderView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+        order_str = request.POST.get("order", "").strip()
+        if not order_str:
+            return redirect("dashboard:product_edit", pk=pk)
+
+        ordered_ids = [oid.strip() for oid in order_str.split(",") if oid.strip()]
+        try:
+            reorder_images(product, ordered_ids)
+            messages.success(request, "Image order saved.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageAddToListingView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            add_to_listing(image_id, product)
+            messages.success(request, "Image added to listing.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageRemoveFromListingView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            remove_from_listing(image_id, product)
+            messages.success(request, "Image removed from listing.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageListingReorderView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+        order_str = request.POST.get("order", "").strip()
+        if not order_str:
+            return redirect("dashboard:product_edit", pk=pk)
+        ordered_ids = [oid.strip() for oid in order_str.split(",") if oid.strip()]
+        try:
+            reorder_listing_images(product, ordered_ids)
+            messages.success(request, "Listing order saved.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageSyncView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+        try:
+            result = sync_images_from_cloudinary(product)
+            n = result["imported"]
+            s = result["skipped"]
+            folder = result["folder"]
+            if n:
+                detail = f" ({s} already existed)" if s else ""
+                messages.success(
+                    request,
+                    f"Synced {n} image{'s' if n != 1 else ''} from '{folder}'.{detail}",
+                )
+            else:
+                detail = f" ({s} already synced)" if s else ""
+                messages.info(request, f"No new images found in '{folder}'.{detail}")
+        except Exception as exc:
+            messages.error(request, f"Sync failed: {exc}")
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+# ── Variant management ────────────────────────────────────────────────────────
+
+class VariantAddView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+        form = VariantForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Please correct the errors below.")
+            variants = product.variants.select_related("inventory_item").order_by("-is_default", "option_label")
+            uses_variant_stock = _product_uses_variant_stock(product)
+            try:
+                item = product.inventory_item
+                qty = item.quantity_available
+                threshold = item.low_stock_threshold
+            except Exception:
+                qty = 0
+                threshold = 0
+            return render(request, "products/edit.html", {
+                "form": ProductForm(
+                    instance=product,
+                    include_inventory=not uses_variant_stock,
+                    initial={"quantity": qty, "low_stock_threshold": threshold},
+                ),
+                "product": product,
+                "variants": variants,
+                "variant_form": form,
+                "uses_variant_stock": uses_variant_stock,
+                "gallery_images": product.images.select_related("variant").order_by("display_order", "created_at"),
+                "listing_images": product.images.select_related("variant").filter(is_active_listing=True).order_by("listing_order", "created_at"),
+            })
+
+        variant = form.save(commit=False)
+        variant.product = product
+        variant.save()
+
+        # Create InventoryItem for this variant
+        initial_stock = form.cleaned_data.get("initial_stock", 0)
+        InventoryItem.objects.create(
+            variant=variant,
+            quantity_available=initial_stock,
+            low_stock_threshold=0,
+        )
+
+        try:
+            folder = ensure_variant_cloudinary_folder(product, variant)
+        except Exception as exc:
+            messages.warning(request, f'Variant added, but Cloudinary folder could not be created: {exc}')
+        else:
+            if folder:
+                messages.success(request, f'Variant "{variant.option_label or variant.sku}" added. Cloudinary folder ready: {folder}')
+            else:
+                messages.success(request, f'Variant "{variant.option_label or variant.sku}" added.')
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantSetDefaultView(StaffRequiredMixin, View):
+    def post(self, request, pk, variant_id):
+        product = get_object_or_404(Product, pk=pk)
+        variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+        variant.is_default = True
+        variant.save()  # ProductVariant.save() clears other defaults automatically
+        messages.success(request, f'"{variant.option_label or variant.sku}" set as default variant.')
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantUpdateView(StaffRequiredMixin, View):
+    def post(self, request, pk, variant_id):
+        product = get_object_or_404(Product, pk=pk)
+        variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+        # Use only the model fields — initial_stock is only relevant on creation.
+        data = request.POST.copy()
+        data.setdefault("initial_stock", "0")
+        form = VariantForm(data, instance=variant)
+        if not form.is_valid():
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.error(request, f"{field}: {error}")
+            return redirect("dashboard:product_edit", pk=pk)
+        variant = form.save()
+        try:
+            folder = ensure_variant_cloudinary_folder(product, variant)
+        except Exception as exc:
+            messages.warning(request, f'Variant updated, but Cloudinary folder could not be created: {exc}')
+        else:
+            if folder:
+                messages.success(request, f'Variant "{variant.option_label or variant.sku}" updated. Cloudinary folder ready: {folder}')
+            else:
+                messages.success(request, f'Variant "{variant.option_label or variant.sku}" updated.')
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantDeleteView(StaffRequiredMixin, View):
+    def post(self, request, pk, variant_id):
+        product = get_object_or_404(Product, pk=pk)
+        variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+        label = variant.option_label or variant.sku
+
+        other_variants = product.variants.exclude(pk=variant.pk)
+        if variant.is_default and other_variants.exists():
+            messages.error(
+                request,
+                f'"{label}" is the default variant. Set another variant as default before removing it.',
+            )
+            return redirect("dashboard:product_edit", pk=pk)
+
+        with transaction.atomic():
+            parent_inventory_item = InventoryItem.objects.filter(
+                product=product,
+                variant=variant,
+            ).first()
+            if parent_inventory_item:
+                parent_inventory_item.variant = None
+                parent_inventory_item.save(update_fields=["variant", "updated_at"])
+
+            variant.delete()
+            messages.success(request, f'Variant "{label}" removed.')
+
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantStockAdjustView(StaffRequiredMixin, View):
+    def post(self, request, pk, variant_id):
+        product = get_object_or_404(Product, pk=pk)
+        variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+        form = VariantStockAdjustmentForm(request.POST)
+
+        if not form.is_valid():
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.error(request, f"{field}: {error}")
+            return redirect("dashboard:product_edit", pk=pk)
+
+        try:
+            inventory_item = adjust_stock_variant(
+                variant=variant,
+                delta=form.cleaned_data["delta"],
+                reason=form.cleaned_data["reason"],
+                actor=request.user,
+                note=form.cleaned_data.get("note", ""),
+            )
+        except InsufficientStockError:
+            messages.error(
+                request,
+                f'Not enough stock for "{variant.option_label or variant.sku}".',
+            )
+        except InvalidStockQuantityError as exc:
+            messages.error(request, str(exc))
+        else:
+            delta = form.cleaned_data["delta"]
+            label = variant.option_label or variant.sku
+            messages.success(
+                request,
+                f'Stock updated for "{label}" ({delta:+d}). New stock: {inventory_item.quantity_available}.',
+            )
+
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class ProductImageAssignVariantView(StaffRequiredMixin, View):
+    def post(self, request, pk, image_id):
+        product = get_object_or_404(Product, pk=pk)
+        img = get_object_or_404(ProductImage, pk=image_id, product=product)
+        variant_id = request.POST.get("variant_id", "").strip()
+        if variant_id:
+            variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+            img.variant = variant
+        else:
+            img.variant = None
+        img.save(update_fields=["variant"])
+        messages.success(request, "Image variant assignment updated.")
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantImageSyncView(StaffRequiredMixin, View):
+    def post(self, request, pk, variant_id):
+        product = get_object_or_404(Product, pk=pk)
+        variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
+        folder = request.POST.get("folder", "").strip()
+        if not folder:
+            messages.warning(request, "No folder path specified.")
+            return redirect("dashboard:product_edit", pk=pk)
+        try:
+            result = sync_variant_images_from_cloudinary(product, variant, folder)
+            n = result["imported"]
+            s = result["skipped"]
+            label = variant.option_label or variant.sku
+            if n:
+                detail = f" ({s} already existed)" if s else ""
+                messages.success(
+                    request,
+                    f"Synced {n} image{'s' if n != 1 else ''} for '{label}' from '{folder}'.{detail}",
+                )
+            else:
+                detail = f" ({s} already synced)" if s else ""
+                messages.info(request, f"No new images found in '{folder}'.{detail}")
+        except Exception as exc:
+            messages.error(request, f"Sync failed: {exc}")
+        return redirect("dashboard:product_edit", pk=pk)
+
+
+class VariantImageSyncAllView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product, pk=pk)
+
+        try:
+            folders = list_variant_cloudinary_folders(product)
+        except Exception as exc:
+            messages.error(request, f"Cloudinary folder lookup failed: {exc}")
+            return redirect("dashboard:product_edit", pk=pk)
+
+        if not folders:
+            messages.info(
+                request,
+                f"No color folders found under '{product.cloudinary_folder}'.",
+            )
+            return redirect("dashboard:product_edit", pk=pk)
+
+        created_variants = 0
+        imported_images = 0
+        skipped_images = 0
+        skipped_empty_folders = []
+        synced_labels = []
+        errors = []
+
+        for folder in folders:
+            label = folder["name"]
+            variant = product.variants.filter(option_label__iexact=label).first()
+            if variant is None:
+                try:
+                    has_images = cloudinary_folder_has_images(folder["path"])
+                except Exception as exc:
+                    errors.append(f"{label}: {exc}")
+                    continue
+                if not has_images:
+                    skipped_empty_folders.append(label)
+                    continue
+
+                variant = ProductVariant.objects.create(
+                    product=product,
+                    sku=_unique_variant_sku(product, label),
+                    price=product.price,
+                    option_type="Color",
+                    option_label=label,
+                    is_active=True,
+                    is_default=False,
+                )
+                InventoryItem.objects.get_or_create(
+                    variant=variant,
+                    defaults={
+                        "quantity_available": 0,
+                        "low_stock_threshold": 0,
+                    },
+                )
+                created_variants += 1
+
+            try:
+                result = sync_variant_images_from_cloudinary(
+                    product=product,
+                    variant=variant,
+                    folder=folder["path"],
+                )
+            except Exception as exc:
+                errors.append(f"{label}: {exc}")
+                continue
+
+            imported_images += result["imported"]
+            skipped_images += result["skipped"]
+            synced_labels.append(label)
+
+        if synced_labels:
+            messages.success(
+                request,
+                (
+                    f"Synced {len(synced_labels)} variant folder(s): {', '.join(synced_labels)}. "
+                    f"Created {created_variants} variant(s), imported {imported_images} image(s), "
+                    f"skipped {skipped_images} existing image(s)."
+                ),
+            )
+        for error in errors:
+            messages.warning(request, f"Variant folder sync issue: {error}")
+        if skipped_empty_folders:
+            messages.info(
+                request,
+                f"Skipped empty folder(s): {', '.join(skipped_empty_folders)}.",
+            )
+
+        return redirect("dashboard:product_edit", pk=pk)

@@ -1,9 +1,10 @@
 import secrets
 from datetime import date
 
+from django.conf import settings
 from django.db import models
 
-from catalog.models import Product
+from catalog.models import Product, ProductVariant
 
 
 def _generate_order_number() -> str:
@@ -26,6 +27,15 @@ class Order(models.Model):
         max_length=20,
         choices=OrderStatus.choices,
         default=OrderStatus.PENDING_PAYMENT,
+    )
+
+    # Linked account (nullable — guest orders have no user)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="orders",
     )
 
     # Customer
@@ -79,6 +89,13 @@ class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(
         Product,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="order_items",
+    )
+    variant = models.ForeignKey(
+        ProductVariant,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

@@ -4,6 +4,139 @@
 {% block title %}{{ product.title }} — InventoryOS{% endblock %}
 {% block nav_products %}active{% endblock %}
 
+{% block extra_head %}
+<style>
+/* Image card grid */
+.img-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+@media (max-width: 767px) { .img-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.img-card {
+    border: 1px solid #e8e3dc;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+    position: relative;
+}
+.img-card-thumb {
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: #f3f0eb;
+}
+.img-card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.img-card-actions { padding: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.img-card-actions .btn { font-size: 0.7rem; padding: 0.25rem 0.5rem; }
+
+.badge-main {
+    position: absolute; top: 6px; left: 6px;
+    font-size: 0.6rem; padding: 0.2em 0.55em; border-radius: 4px;
+    background: #f59e0b; color: #fff; font-weight: 700; letter-spacing: 0.04em;
+    pointer-events: none;
+}
+.badge-in-listing {
+    position: absolute; top: 6px; left: 6px;
+    font-size: 0.6rem; padding: 0.2em 0.55em; border-radius: 4px;
+    background: #1c1917; color: #fff; font-weight: 600; letter-spacing: 0.04em;
+    pointer-events: none;
+}
+.img-order-row {
+    display: flex; align-items: center; gap: 0.35rem;
+    font-size: 0.7rem; color: #a8a29e; margin-bottom: 0.25rem;
+}
+.img-order-row input {
+    width: 48px; font-size: 0.75rem;
+    padding: 0.2rem 0.35rem; border: 1px solid #e8e3dc;
+    border-radius: 5px; text-align: center;
+}
+
+/* Tabs */
+.tab-radios { display: none; }
+
+.tab-nav {
+    display: flex; gap: 0; border-bottom: 2px solid #e8e3dc;
+    margin-bottom: 1.5rem;
+}
+.tab-nav label {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.875rem; font-weight: 500;
+    color: #a8a29e; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -2px;
+    transition: color 0.12s, border-color 0.12s;
+    user-select: none;
+}
+.tab-nav label:hover { color: #1c1917; }
+
+#img-tab-storefront:checked ~ .tab-nav label[for="img-tab-storefront"],
+#img-tab-gallery:checked ~ .tab-nav label[for="img-tab-gallery"] {
+    color: #1c1917; border-bottom-color: #1c1917; font-weight: 600;
+}
+
+.tab-pane { display: none; }
+#img-tab-storefront:checked ~ .tab-pane-storefront { display: block; }
+#img-tab-gallery:checked ~ .tab-pane-gallery { display: block; }
+
+/* Category inline change */
+.cat-change-wrap { display: none; }
+
+/* Lightbox */
+.img-card-thumb { cursor: zoom-in; }
+
+#lb {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0,0,0,0.88);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+#lb.open { display: flex; }
+
+#lb-img {
+    max-width: min(92vw, 960px);
+    max-height: 90vh;
+    border-radius: 10px;
+    object-fit: contain;
+    box-shadow: 0 8px 60px rgba(0,0,0,0.5);
+    transform-origin: center center;
+    transition: transform 0.08s ease-out;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+#lb-close {
+    position: fixed;
+    top: 1.25rem; right: 1.5rem;
+    background: rgba(255,255,255,0.12);
+    border: none; color: #fff;
+    font-size: 1.5rem; line-height: 1;
+    width: 2.5rem; height: 2.5rem;
+    border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s; z-index: 10000;
+}
+#lb-close:hover { background: rgba(255,255,255,0.25); }
+
+#lb-spin {
+    display: none; position: absolute;
+    width: 36px; height: 36px;
+    border: 3px solid rgba(255,255,255,0.2);
+    border-top-color: #fff; border-radius: 50%;
+    animation: lb-spin 0.7s linear infinite;
+}
+@keyframes lb-spin { to { transform: rotate(360deg); } }
+
+#lb-hint {
+    position: fixed; bottom: 1.5rem; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.55); color: rgba(255,255,255,0.85);
+    font-size: 0.8125rem; padding: 0.4rem 1rem;
+    border-radius: 20px; opacity: 0; transition: opacity 0.4s;
+    pointer-events: none; white-space: nowrap;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -19,10 +152,8 @@
 
     <div class="row g-4">
 
-        {# ── Left column ── #}
         <div class="col-lg-8">
 
-            {# Basic info #}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Basic Info</h2>
@@ -30,49 +161,36 @@
                     <div class="mb-3">
                         <label class="form-label fw-medium">Title <span class="text-danger">*</span></label>
                         {{ form.title }}
-                        {% if form.title.errors %}
-                            <div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>
-                        {% endif %}
+                        {% if form.title.errors %}<div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>{% endif %}
                     </div>
 
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <label class="form-label fw-medium">Category</label>
-                            {{ form.category }}
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label fw-medium">Status</label>
-                            {{ form.status }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {# Image #}
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-body p-4">
-                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Image</h2>
-
-                    {% if product.image %}
                     <div class="mb-3">
-                        {% cloudinary product.image width=200 height=200 crop="fill" class="rounded" %}
-                        <p class="text-muted small mt-2 mb-0">
-                            Upload a new image below to replace this one.
-                        </p>
+                        <label class="form-label fw-medium">Category</label>
+                        <div id="cat-display" class="d-flex align-items-center gap-2">
+                            <div class="form-control bg-light text-muted" style="cursor:default; flex:1;">
+                                {{ product.category.name|default:"—" }}
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    onclick="document.getElementById('cat-display').style.display='none';document.getElementById('cat-change-wrap').style.display='block';">
+                                Change
+                            </button>
+                        </div>
+                        <div id="cat-change-wrap" style="display:none;">
+                            {{ form.category }}
+                            <button type="button" class="btn btn-sm btn-link text-muted mt-1 p-0"
+                                    onclick="document.getElementById('cat-display').style.display='';document.getElementById('cat-change-wrap').style.display='none';">
+                                Cancel
+                            </button>
+                        </div>
                     </div>
-                    {% endif %}
 
-                    {{ form.image_upload }}
-                    <div class="form-text">
-                        Saved to <code>Assets / {{ product.category.name|default:"Uncategorized" }} / {{ product.title }}</code>
+                    <div class="col-sm-8">
+                        <label class="form-label fw-medium">Status</label>
+                        {{ form.status }}
                     </div>
-                    {% if form.image_upload.errors %}
-                        <div class="text-danger small mt-1">{{ form.image_upload.errors.0 }}</div>
-                    {% endif %}
                 </div>
             </div>
 
-            {# Details #}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Details</h2>
@@ -82,13 +200,11 @@
                         {{ form.materials }}
                         <div class="form-text">{{ form.materials.help_text }}</div>
                     </div>
-
                     <div class="mb-3">
                         <label class="form-label fw-medium">Size Details</label>
                         {{ form.size_details }}
                         <div class="form-text">{{ form.size_details.help_text }}</div>
                     </div>
-
                     <div class="mb-0">
                         <label class="form-label fw-medium">Description</label>
                         {{ form.description }}
@@ -98,25 +214,19 @@
 
         </div>
 
-        {# ── Right column ── #}
         <div class="col-lg-4">
 
-            {# Pricing #}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Pricing</h2>
-
                     <div class="mb-3">
                         <label class="form-label fw-medium">Price <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
                             {{ form.price }}
                         </div>
-                        {% if form.price.errors %}
-                            <div class="text-danger small mt-1">{{ form.price.errors.0 }}</div>
-                        {% endif %}
+                        {% if form.price.errors %}<div class="text-danger small mt-1">{{ form.price.errors.0 }}</div>{% endif %}
                     </div>
-
                     <div class="mb-0">
                         <label class="form-label fw-medium">{{ form.cost.label }}</label>
                         <div class="input-group">
@@ -127,49 +237,57 @@
                 </div>
             </div>
 
-            {# Inventory #}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Inventory</h2>
-
+                    {% if uses_variant_stock %}
+                    <p class="text-muted small mb-0">
+                        This product uses variants, so stock is controlled in the
+                        <strong>Variants</strong> section below.
+                    </p>
+                    {% else %}
                     <div class="mb-3">
                         <label class="form-label fw-medium">{{ form.quantity.label }}</label>
                         {{ form.quantity }}
-                        {% if form.quantity.errors %}
-                            <div class="text-danger small mt-1">{{ form.quantity.errors.0 }}</div>
-                        {% endif %}
+                        {% if form.quantity.errors %}<div class="text-danger small mt-1">{{ form.quantity.errors.0 }}</div>{% endif %}
                     </div>
-
                     <div class="mb-0">
                         <label class="form-label fw-medium">{{ form.low_stock_threshold.label }}</label>
                         {{ form.low_stock_threshold }}
                     </div>
+                    {% endif %}
                 </div>
             </div>
 
-            {# Organisation #}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Organisation</h2>
-
                     <div class="mb-3">
                         <label class="form-label fw-medium">{{ form.supplier.label }}</label>
                         {{ form.supplier }}
                     </div>
-
                     <div class="mb-3">
                         <label class="form-label fw-medium">SKU <span class="text-danger">*</span></label>
                         {{ form.sku }}
-                        {% if form.sku.errors %}
-                            <div class="text-danger small mt-1">{{ form.sku.errors.0 }}</div>
-                        {% endif %}
+                        {% if form.sku.errors %}<div class="text-danger small mt-1">{{ form.sku.errors.0 }}</div>{% endif %}
                     </div>
-
                     <div class="mb-3">
                         <label class="form-label fw-medium">{{ form.barcode.label }}</label>
                         {{ form.barcode }}
                     </div>
-
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Image folder</label>
+                        {{ form.cloudinary_folder }}
+                        <div class="form-text">
+                            Cloudinary path for this product's images. Used for syncing variant images.
+                            {% if product.cloudinary_folder %}
+                            Current folder: <code>{{ product.cloudinary_folder }}</code>.
+                            {% else %}
+                            Format: <code>Assets/{Category}/{Product folder}</code>.
+                            {% endif %}
+                        </div>
+                        {% if form.cloudinary_folder.errors %}<div class="text-danger small mt-1">{{ form.cloudinary_folder.errors.0 }}</div>{% endif %}
+                    </div>
                     <div class="form-check">
                         {{ form.is_one_of_a_kind }}
                         <label class="form-check-label">{{ form.is_one_of_a_kind.label }}</label>
@@ -177,15 +295,10 @@
                 </div>
             </div>
 
-            {# Actions #}
             <div class="d-grid gap-2">
-                <button type="submit" name="_action" value="save" class="btn btn-dark">
-                    Save Changes
-                </button>
-
+                <button type="submit" name="_action" value="save" class="btn btn-dark">Save Changes</button>
                 {% if product.status != "ARCHIVED" %}
-                <button type="submit" name="_action" value="archive"
-                        class="btn btn-outline-danger"
+                <button type="submit" name="_action" value="archive" class="btn btn-outline-danger"
                         onclick="return confirm('Archive {{ product.title }}? It will be hidden from active listings.')">
                     Archive Product
                 </button>
@@ -198,6 +311,774 @@
 
         </div>
     </div>
-
 </form>
+
+
+{# ── Variants ── #}
+<div class="card border-0 shadow-sm mt-5">
+    <div class="card-body p-4">
+        <h2 class="h5 fw-semibold mb-1">Variants</h2>
+        <p class="text-muted small mb-2">Add variants when a product comes in multiple options (e.g. color, size, scent). Each variant has its own SKU, price, and stock.</p>
+        <p class="text-muted small mb-4">
+            Use <strong>Color / folder name</strong> for the Cloudinary folder, like <code>green</code> or <code>red</code>.
+            Use <strong>SKU</strong> for the inventory code, like <code>BRA-DRG-GRN</code>.
+            Stock is controlled per variant here.
+        </p>
+
+        {% if variants %}
+        <div class="table-responsive mb-4">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Option</th>
+                        <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">SKU</th>
+                        <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Price</th>
+                        <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Stock</th>
+                        <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in variants %}
+                    <tr>
+                        <td>
+                            {% if v.option_label %}
+                            {{ v.option_label }}
+                            {% else %}
+                            <span class="text-danger small">Missing folder label</span>
+                            {% endif %}
+                            {% if v.is_default %}<span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">Default</span>{% endif %}
+                        </td>
+                        <td><code class="small">{{ v.sku }}</code></td>
+                        <td>${{ v.price }}</td>
+                        <td>{{ v.available_stock }}</td>
+                        <td>
+                            {% if v.is_active %}
+                            <span class="badge bg-success-subtle text-success" style="font-size:0.7rem;">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary" style="font-size:0.7rem;">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td class="d-flex gap-1 flex-wrap">
+                            <button type="button" class="btn btn-outline-primary btn-sm"
+                                    onclick="openVariantStockAdjust('{{ v.pk }}','{{ v.option_label|default:v.sku|escapejs }}','{{ v.sku|escapejs }}','{{ v.available_stock }}')">
+                                Adjust Stock
+                            </button>
+                            <button type="button" class="btn btn-outline-dark btn-sm"
+                                    onclick="openVariantEdit('{{ v.pk }}','{{ v.option_type|escapejs }}','{{ v.option_label|escapejs }}','{{ v.sku|escapejs }}','{{ v.price }}','{{ v.is_active|yesno:'true,false' }}','{{ v.is_default|yesno:'true,false' }}')">
+                                Edit
+                            </button>
+                            {% if not v.is_default %}
+                            <form method="post" action="{% url 'dashboard:variant_set_default' pk=product.pk variant_id=v.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Set Default</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted fst-italic small mb-4">No variants yet.</p>
+        {% endif %}
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <h3 class="h6 fw-semibold text-muted text-uppercase mb-1">Add Variant</h3>
+                <p class="text-muted small mb-0">Add another color, size, or style for this product.</p>
+            </div>
+            <button type="button" class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#variantAddModal">Add Variant</button>
+        </div>
+
+        <hr class="my-4" style="border-color:#e8e3dc;">
+        <h3 class="h6 fw-semibold text-muted text-uppercase mb-2">Sync Variant Images from Cloudinary</h3>
+        <p class="text-muted small mb-3">Import images from a Cloudinary folder and assign them to a specific color/variant. The last folder segment should match the variant color/folder name, not the SKU.</p>
+        <form method="post" action="{% url 'dashboard:variant_image_sync_all' pk=product.pk %}" class="mb-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-dark btn-sm">Sync All Variant Folders</button>
+            <span class="text-muted small ms-2">
+                Looks under <code>{{ product.cloudinary_folder|default:"the product image folder" }}</code> and syncs folders like <code>green</code>, <code>red</code>, and <code>black</code>.
+            </span>
+        </form>
+        {% if variants %}
+        {% for v in variants %}
+        <form method="post" action="{% url 'dashboard:variant_image_sync' pk=product.pk variant_id=v.pk %}" class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            {% csrf_token %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis py-2 px-3" style="min-width:110px; font-size:0.8rem;">
+                {{ v.option_label|default:"Missing label" }}
+            </span>
+            <input type="text" name="folder" class="form-control form-control-sm"
+                   value="{% if product.cloudinary_folder and v.option_label %}{{ product.cloudinary_folder }}/{{ v.option_label }}{% endif %}"
+                   placeholder="Assets/{Category}/{Product folder}/{Color folder}"
+                   style="max-width:460px;">
+            <button type="submit" class="btn btn-outline-dark btn-sm">Sync</button>
+            {% if not v.option_label %}
+            <span class="text-danger small">Click Edit and add an option label like <code>green</code> first.</span>
+            {% endif %}
+        </form>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm mt-5">
+    <div class="card-body p-4">
+
+        <h2 class="h5 fw-semibold mb-1">Images</h2>
+        <p class="text-muted small mb-4">Manage what customers see on the storefront and what lives in your Cloudinary library.</p>
+
+        <input class="tab-radios" type="radio" name="img-tab" id="img-tab-storefront" checked>
+        <input class="tab-radios" type="radio" name="img-tab" id="img-tab-gallery">
+
+        <div class="tab-nav">
+            <label for="img-tab-storefront">
+                Storefront Images
+                <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1" style="font-size:0.65rem;">{{ listing_images|length }}</span>
+            </label>
+            <label for="img-tab-gallery">
+                All Images (Cloudinary)
+                <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1" style="font-size:0.65rem;">{{ gallery_images|length }}</span>
+            </label>
+        </div>
+
+        <div class="tab-pane tab-pane-storefront">
+            {% if listing_images %}
+            {% if variants %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="text-muted small fw-medium">Filter:</span>
+                <button type="button" class="btn btn-sm btn-dark var-filter-btn" data-filter="__all__" onclick="filterVariantImages('__all__')">All</button>
+                {% for v in variants %}
+                <button type="button" class="btn btn-sm btn-outline-secondary var-filter-btn" data-filter="{{ v.pk }}" onclick="filterVariantImages('{{ v.pk }}')">{{ v.option_label|default:"Missing label" }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="img-grid mb-3" id="listing-img-grid">
+                {% for img in listing_images %}
+                <div class="img-card" data-variant-id="{{ img.variant_id|default:'' }}">
+                    {% if img.is_primary %}<span class="badge-main">★ Main</span>{% endif %}
+                    <div class="img-card-thumb" data-full="{{ img.image.url }}" onclick="lbOpen(this.dataset.full)">
+                        {% cloudinary img.image width=300 height=300 crop="fill" quality=85 fetch_format="auto" class="d-block w-100" %}
+                    </div>
+                    <div class="img-card-actions">
+                        <div class="img-order-row">
+                            <span>Order</span>
+                            <input type="number" class="listing-order-input" data-image-id="{{ img.pk }}"
+                                   value="{{ img.listing_order }}" min="0">
+                        </div>
+                        {% if variants %}
+                        <form method="post" action="{% url 'dashboard:product_image_assign_variant' pk=product.pk image_id=img.pk %}" class="mb-1">
+                            {% csrf_token %}
+                            <select name="variant_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">— No variant —</option>
+                                {% for v in variants %}
+                                <option value="{{ v.pk }}" {% if img.variant_id == v.pk %}selected{% endif %}>{{ v.option_label|default:"Missing label" }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                        {% endif %}
+                        {% if img.is_primary %}
+                        <span class="btn btn-warning btn-sm w-100 disabled" style="cursor:default;">★ Main</span>
+                        {% else %}
+                        <form method="post" action="{% url 'dashboard:product_image_set_primary' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-warning w-100">Set as Main</button>
+                        </form>
+                        {% endif %}
+                        {% if img.is_secondary %}
+                        <span class="btn btn-info btn-sm w-100 disabled" style="cursor:default;">② Secondary</span>
+                        {% else %}
+                        <form method="post" action="{% url 'dashboard:product_image_set_secondary' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-info w-100">Set as Secondary</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'dashboard:product_image_remove_from_listing' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-secondary w-100">Remove</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <form method="post" action="{% url 'dashboard:product_image_listing_reorder' pk=product.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="order" id="listing-reorder-input">
+                <button type="submit" class="btn btn-outline-secondary btn-sm" id="save-listing-order-btn">Save Order</button>
+                <span class="text-muted small ms-2">Adjust numbers above, then click Save Order.</span>
+            </form>
+            {% else %}
+            <p class="text-muted fst-italic small py-3">
+                No storefront images yet. Add images from your Cloudinary gallery below or upload new ones.
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="tab-pane tab-pane-gallery">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <form method="post" action="{% url 'dashboard:product_image_sync' pk=product.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-dark btn-sm">Sync from Cloudinary</button>
+                </form>
+                <span class="text-muted small">
+                    Folder: <code>{{ product.cloudinary_folder|default:"auto-detected" }}</code>
+                </span>
+            </div>
+
+            {% if gallery_images %}
+            <div class="img-grid">
+                {% for img in gallery_images %}
+                <div class="img-card" data-variant-id="{{ img.variant_id|default:'' }}">
+                    {% if img.is_active_listing %}<span class="badge-in-listing">In Listing</span>{% endif %}
+                    <div class="img-card-thumb" data-full="{{ img.image.url }}" onclick="lbOpen(this.dataset.full)">
+                        {% cloudinary img.image width=300 height=300 crop="fill" quality=85 fetch_format="auto" class="d-block w-100" %}
+                    </div>
+                    <div class="img-card-actions">
+                        <div class="img-order-row">
+                            <span>Order</span>
+                            <input type="number" class="gallery-order-input" data-image-id="{{ img.pk }}"
+                                   value="{{ img.display_order }}" min="0">
+                        </div>
+                        {% if img.is_active_listing %}
+                        <form method="post" action="{% url 'dashboard:product_image_remove_from_listing' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-secondary w-100">Remove from Listing</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="{% url 'dashboard:product_image_add_to_listing' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-success w-100">+ Add to Listing</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'dashboard:product_image_delete' pk=product.pk image_id=img.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger w-100"
+                                    onclick="return confirm('Remove from gallery? Cloudinary asset is kept.')">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <form method="post" action="{% url 'dashboard:product_image_reorder' pk=product.pk %}" class="mt-3">
+                {% csrf_token %}
+                <input type="hidden" name="order" id="gallery-reorder-input">
+                <button type="submit" class="btn btn-outline-secondary btn-sm" id="save-gallery-order-btn">Save Gallery Order</button>
+                <span class="text-muted small ms-2">Adjust numbers above, then click Save Gallery Order.</span>
+            </form>
+            {% else %}
+            <p class="text-muted fst-italic small py-3">No images in Cloudinary yet. Upload below or sync from Cloudinary.</p>
+            {% endif %}
+        </div>
+
+        <hr class="my-4" style="border-color:#e8e3dc;">
+
+        <h3 class="h6 fw-semibold text-muted text-uppercase mb-3">Upload New Images</h3>
+        <form method="post" action="{% url 'dashboard:product_image_upload' pk=product.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-2">
+                <input type="file" name="images" multiple accept="image/*" class="form-control" style="max-width:480px;">
+            </div>
+            <div class="form-text mb-3">
+                Select multiple files at once. Saved to
+                {% if product.cloudinary_folder %}<code>{{ product.cloudinary_folder }}</code>{% else %}<code>Assets/{{ product.category.name|default:"Uncategorized" }}/{{ product.title }}</code>{% endif %}
+                and automatically added to the storefront listing.
+            </div>
+            <button type="submit" class="btn btn-dark btn-sm">Upload Images</button>
+        </form>
+
+    </div>
+</div>
+
+{# Lightbox markup #}
+<div id="lb" onclick="if(event.target===this)lbClose()">
+    <div id="lb-spin"></div>
+    <img id="lb-img" src="" alt="">
+    <button id="lb-close" onclick="lbClose()" aria-label="Close">&#x2715;</button>
+    <div id="lb-hint">scroll to zoom &nbsp;·&nbsp; drag to pan</div>
+</div>
+
+<script>
+function filterVariantImages(filter) {
+    var cards = document.querySelectorAll('#listing-img-grid .img-card');
+    cards.forEach(function(c) {
+        var vid = c.dataset.variantId;
+        var show = (filter === '__all__') || (vid === filter);
+        c.style.display = show ? '' : 'none';
+    });
+    document.querySelectorAll('.var-filter-btn').forEach(function(b) {
+        var active = b.dataset.filter === filter;
+        b.classList.toggle('btn-dark', active);
+        b.classList.toggle('btn-outline-secondary', !active);
+    });
+}
+
+(function () {
+    function wireReorder(btnId, inputId, selector) {
+        var btn = document.getElementById(btnId);
+        var inp = document.getElementById(inputId);
+        if (!btn || !inp) return;
+        btn.addEventListener('click', function () {
+            var inputs = Array.from(document.querySelectorAll(selector));
+            inputs.sort(function (a, b) { return parseInt(a.value, 10) - parseInt(b.value, 10); });
+            inp.value = inputs.map(function (i) { return i.dataset.imageId; }).join(',');
+        });
+    }
+    wireReorder('save-listing-order-btn', 'listing-reorder-input', '.listing-order-input');
+    wireReorder('save-gallery-order-btn', 'gallery-reorder-input', '.gallery-order-input');
+
+    /* ── Lightbox ── */
+    var lb   = document.getElementById('lb');
+    var img  = document.getElementById('lb-img');
+    var spin = document.getElementById('lb-spin');
+    var hint = document.getElementById('lb-hint');
+
+    var scale = 1, minScale = 1, maxScale = 5;
+    var tx = 0, ty = 0;
+    var dragging = false, dsx, dsy, dox, doy;
+    var hintTimer;
+
+    function applyT() {
+        img.style.transform = 'translate('+tx+'px,'+ty+'px) scale('+scale+')';
+        img.style.cursor = scale > 1 ? 'grab' : 'default';
+    }
+
+    function resetT() { scale = 1; tx = 0; ty = 0; applyT(); }
+
+    function clamp() {
+        var mx = (img.offsetWidth  * (scale - 1)) / 2;
+        var my = (img.offsetHeight * (scale - 1)) / 2;
+        tx = Math.max(-mx, Math.min(mx, tx));
+        ty = Math.max(-my, Math.min(my, ty));
+    }
+
+    function zoomBy(delta, cx, cy) {
+        var ns = Math.min(maxScale, Math.max(minScale, scale + delta));
+        if (ns === scale) return;
+        var ratio = ns / scale;
+        var r = img.getBoundingClientRect();
+        var icx = r.left + r.width  / 2;
+        var icy = r.top  + r.height / 2;
+        tx += (cx - icx) * (1 - ratio);
+        ty += (cy - icy) * (1 - ratio);
+        scale = ns;
+        if (scale <= minScale) { scale = minScale; tx = 0; ty = 0; }
+        else clamp();
+        applyT();
+    }
+
+    function lbOpen(url) {
+        if (!url) return;
+        resetT();
+        img.style.display  = 'none';
+        spin.style.display = 'block';
+        lb.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        var loader = new Image();
+        loader.onload = function () {
+            img.src = loader.src; img.style.display = 'block'; spin.style.display = 'none';
+            hint.style.opacity = '1';
+            clearTimeout(hintTimer);
+            hintTimer = setTimeout(function () { hint.style.opacity = '0'; }, 2200);
+        };
+        loader.onerror = function () { spin.style.display = 'none'; };
+        loader.src = url;
+    }
+
+    function lbClose() {
+        lb.classList.remove('open');
+        document.body.style.overflow = '';
+        img.src = ''; resetT();
+    }
+
+    lb.addEventListener('wheel', function (e) {
+        if (!lb.classList.contains('open')) return;
+        e.preventDefault();
+        zoomBy(e.deltaY < 0 ? 0.25 : -0.25, e.clientX, e.clientY);
+    }, { passive: false });
+
+    img.addEventListener('mousedown', function (e) {
+        if (scale <= 1) return;
+        e.preventDefault();
+        dragging = true; dsx = e.clientX; dsy = e.clientY; dox = tx; doy = ty;
+        img.style.cursor = 'grabbing';
+    });
+    document.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        tx = dox + (e.clientX - dsx); ty = doy + (e.clientY - dsy);
+        clamp(); applyT();
+    });
+    document.addEventListener('mouseup', function () {
+        if (!dragging) return;
+        dragging = false; img.style.cursor = scale > 1 ? 'grab' : 'default';
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (!lb.classList.contains('open')) return;
+        if (e.key === 'Escape') lbClose();
+        if (e.key === '+' || e.key === '=') zoomBy( 0.3, window.innerWidth/2, window.innerHeight/2);
+        if (e.key === '-')                  zoomBy(-0.3, window.innerWidth/2, window.innerHeight/2);
+        if (e.key === '0')                  resetT();
+    });
+
+    window.lbOpen  = lbOpen;
+    window.lbClose = lbClose;
+}());
+
+var productVariantCount = {{ variants|length|default:0 }};
+
+function openVariantEdit(variantId, optionType, optionLabel, sku, price, isActive, isDefault) {
+    var base = '{% url "dashboard:variant_update" pk=product.pk variant_id="00000000-0000-0000-0000-000000000000" %}';
+    var deleteBase = '{% url "dashboard:variant_delete" pk=product.pk variant_id="00000000-0000-0000-0000-000000000000" %}';
+    document.getElementById('variantEditForm').action = base.replace('00000000-0000-0000-0000-000000000000', variantId);
+    document.getElementById('ve_option_type').value  = optionType;
+    document.getElementById('ve_option_label').value = optionLabel;
+    document.getElementById('ve_sku').value           = sku;
+    document.getElementById('ve_price').value         = price;
+    document.getElementById('ve_is_active').checked   = (isActive === 'true');
+
+    var deleteForm = document.getElementById('variantDeleteForm');
+    if (deleteForm) deleteForm.action = deleteBase.replace('00000000-0000-0000-0000-000000000000', variantId);
+    document.getElementById('vd_label').textContent = optionLabel || sku;
+    document.getElementById('vd_sku').textContent = sku;
+    resetVariantDeleteModal();
+
+    var removeButton = document.getElementById('variantRemoveButton');
+    var defaultHelp = document.getElementById('variantDefaultDeleteHelp');
+    var defaultWithSiblings = isDefault === 'true' && productVariantCount > 1;
+    if (removeButton) removeButton.hidden = defaultWithSiblings;
+    if (defaultHelp) defaultHelp.hidden = !defaultWithSiblings;
+
+    var modal = new bootstrap.Modal(document.getElementById('variantEditModal'));
+    modal.show();
+}
+
+function resetVariantDeleteModal() {
+    var stepOne = document.getElementById('variantDeleteStepOne');
+    var stepTwo = document.getElementById('variantDeleteStepTwo');
+    var continueButton = document.getElementById('variantDeleteContinueButton');
+    var finalButton = document.getElementById('variantDeleteFinalButton');
+    if (stepOne) stepOne.hidden = false;
+    if (stepTwo) stepTwo.hidden = true;
+    if (continueButton) continueButton.hidden = false;
+    if (finalButton) finalButton.hidden = true;
+}
+
+function openVariantDeleteModal() {
+    var editModal = bootstrap.Modal.getInstance(document.getElementById('variantEditModal'));
+    if (editModal) editModal.hide();
+    resetVariantDeleteModal();
+    var deleteModal = new bootstrap.Modal(document.getElementById('variantDeleteModal'));
+    deleteModal.show();
+}
+
+function showVariantDeleteFinalStep() {
+    document.getElementById('variantDeleteStepOne').hidden = true;
+    document.getElementById('variantDeleteStepTwo').hidden = false;
+    document.getElementById('variantDeleteContinueButton').hidden = true;
+    document.getElementById('variantDeleteFinalButton').hidden = false;
+}
+
+function variantSkuSuffix(label) {
+    var cleaned = (label || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    var shortCodes = {
+        'BLACK': 'BLK',
+        'BLUE': 'BLU',
+        'GOLD': 'GLD',
+        'GOLDEN': 'GLD',
+        'GREEN': 'GRN',
+        'GREY': 'GRY',
+        'GRAY': 'GRY',
+        'METALLIC': 'MET',
+        'ORANGE-GREY': 'ORG-GRY',
+        'ORANGE-GRAY': 'ORG-GRY',
+        'PEACOCK-BLUE': 'PCK-BLU',
+        'RED': 'RED',
+        'RED-GREY': 'RED-GRY',
+        'RED-GRAY': 'RED-GRY',
+        'WHITE': 'WHT',
+    };
+
+    return shortCodes[cleaned] || cleaned;
+}
+
+function variantSkuBase(sku) {
+    var cleaned = (sku || '').trim().toUpperCase();
+    var parts = cleaned.split('-');
+    if (parts.length <= 2) return cleaned;
+
+    var suffixes = {
+        'BLACK': true, 'BLK': true,
+        'BLUE': true, 'BLU': true,
+        'GOLD': true, 'GOLDEN': true, 'GLD': true,
+        'GREEN': true, 'GRN': true,
+        'GREY': true, 'GRAY': true, 'GRY': true,
+        'METALLIC': true, 'MET': true,
+        'ORANGE-GREY': true, 'ORANGE-GRAY': true, 'ORG-GRY': true,
+        'PEACOCK-BLUE': true, 'PCK-BLU': true,
+        'RED': true,
+        'RED-GREY': true, 'RED-GRAY': true, 'RED-GRY': true,
+        'WHITE': true, 'WHT': true,
+    };
+
+    if (suffixes[parts[parts.length - 1]]) {
+        parts.pop();
+        return parts.join('-');
+    }
+    return cleaned;
+}
+
+function suggestVariantSku() {
+    var labelInput = document.getElementById('id_option_label');
+    var skuInput = document.getElementById('id_sku');
+    if (!labelInput || !skuInput) return;
+    if (skuInput.value.trim()) return;
+
+    var suffix = variantSkuSuffix(labelInput.value);
+    if (!suffix) return;
+    skuInput.value = variantSkuBase('{{ product.sku|escapejs }}') + '-' + suffix;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    var addModal = document.getElementById('variantAddModal');
+    var labelInput = document.getElementById('id_option_label');
+    var typeInput = document.getElementById('id_option_type');
+
+    if (labelInput) {
+        labelInput.addEventListener('blur', suggestVariantSku);
+        labelInput.addEventListener('change', suggestVariantSku);
+    }
+
+    if (addModal) {
+        addModal.addEventListener('shown.bs.modal', function () {
+            if (typeInput && !typeInput.value.trim()) typeInput.value = 'Color';
+        });
+    }
+});
+
+function openVariantStockAdjust(variantId, label, sku, stock) {
+    var base = '{% url "dashboard:variant_stock_adjust" pk=product.pk variant_id="00000000-0000-0000-0000-000000000000" %}';
+    document.getElementById('variantStockAdjustForm').action = base.replace('00000000-0000-0000-0000-000000000000', variantId);
+    document.getElementById('vsa_label').textContent = label || sku;
+    document.getElementById('vsa_sku').textContent = sku;
+    document.getElementById('vsa_stock').textContent = stock;
+    document.getElementById('vsa_delta').value = '';
+    document.getElementById('vsa_note').value = '';
+    document.getElementById('vsa_reason').value = 'MANUAL_ADJUSTMENT';
+    var modal = new bootstrap.Modal(document.getElementById('variantStockAdjustModal'));
+    modal.show();
+}
+</script>
+
+{# ── Variant add modal ── #}
+<div class="modal fade" id="variantAddModal" tabindex="-1" aria-labelledby="variantAddModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="variantAddModalLabel">Add Variant</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'dashboard:variant_add' pk=product.pk %}" novalidate>
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ variant_form.option_type.label }}</label>
+                        {{ variant_form.option_type }}
+                        <div class="form-text">Usually <code>Color</code> for jewelry variations.</div>
+                        {% if variant_form.option_type.errors %}<div class="text-danger small mt-1">{{ variant_form.option_type.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ variant_form.option_label.label }}</label>
+                        {{ variant_form.option_label }}
+                        <div class="form-text">Must match the Cloudinary color folder, e.g. <code>green</code>, <code>red</code>, <code>peacock blue</code>.</div>
+                        {% if variant_form.option_label.errors %}<div class="text-danger small mt-1">{{ variant_form.option_label.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">SKU <span class="text-danger">*</span></label>
+                        {{ variant_form.sku }}
+                        <div class="form-text">
+                            Suggested from the product SKU and color/folder name. You can edit it.
+                        </div>
+                        {% if variant_form.sku.errors %}<div class="text-danger small mt-1">{{ variant_form.sku.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Price <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            {{ variant_form.price }}
+                        </div>
+                        {% if variant_form.price.errors %}<div class="text-danger small mt-1">{{ variant_form.price.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">{{ variant_form.initial_stock.label }}</label>
+                        {{ variant_form.initial_stock }}
+                    </div>
+
+                    <div class="form-check">
+                        {{ variant_form.is_active }}
+                        <label class="form-check-label">{{ variant_form.is_active.label }}</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark">Add Variant</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── Variant edit modal ── #}
+<div class="modal fade" id="variantEditModal" tabindex="-1" aria-labelledby="variantEditModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="variantEditModalLabel">Edit Variant</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="variantEditForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">What changes?</label>
+                        <input type="text" name="option_type" id="ve_option_type" class="form-control" placeholder="Usually Color">
+                        <div class="form-text">This describes the kind of variation. For jewelry colors, use <code>Color</code>.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Color / folder name <span class="text-danger">*</span></label>
+                        <input type="text" name="option_label" id="ve_option_label" class="form-control" placeholder="e.g. green, large">
+                        <div class="form-text">This is the actual variation and should match the Cloudinary folder, e.g. <code>green</code>, <code>red</code>, or <code>peacock blue</code>.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">SKU <span class="text-danger">*</span></label>
+                        <input type="text" name="sku" id="ve_sku" class="form-control font-monospace">
+                        <div class="form-text">This is the inventory code, e.g. <code>BRA-DRG-GRN</code>. It does not need to match the Cloudinary folder.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Price <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" name="price" id="ve_price" class="form-control" step="0.01">
+                        </div>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="is_active" id="ve_is_active" class="form-check-input" value="True">
+                        <label class="form-check-label" for="ve_is_active">Active</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="me-auto">
+                        <button type="button" id="variantRemoveButton" class="btn btn-outline-danger" onclick="openVariantDeleteModal()">Remove Variant</button>
+                        <div id="variantDefaultDeleteHelp" class="small text-muted mt-2" hidden>
+                            This is the default variant. Set another variant as default before removing it.
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── Variant delete confirmation modal ── #}
+<div class="modal fade" id="variantDeleteModal" tabindex="-1" aria-labelledby="variantDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" id="variantDeleteForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="variantDeleteModalLabel">Remove Variant?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3 p-3 rounded" style="background:#fff7ed; border:1px solid #fed7aa;">
+                        <div class="fw-semibold" id="vd_label"></div>
+                        <div class="small text-muted">SKU: <code id="vd_sku"></code></div>
+                    </div>
+
+                    <div id="variantDeleteStepOne">
+                        <p class="mb-2">First check: do you want to remove this variant from the product?</p>
+                        <p class="text-muted small mb-0">
+                            Its stock row will be removed and images stay in Cloudinary. If this is the only variant,
+                            customers will not be able to buy this product until another variant is added.
+                        </p>
+                    </div>
+
+                    <div id="variantDeleteStepTwo" hidden>
+                        <p class="fw-semibold text-danger mb-2">Final check: remove this variant now?</p>
+                        <p class="text-muted small mb-0">
+                            This is meant for duplicates or mistakes, like an extra <code>green</code> variant created during sync.
+                        </p>
+                    </div>
+                </div>
+                <div class="modal-footer" id="variantDeleteStepOneFooter">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-danger" id="variantDeleteContinueButton" onclick="showVariantDeleteFinalStep()">Yes, continue</button>
+                    <button type="submit" class="btn btn-danger" id="variantDeleteFinalButton" hidden>Remove Variant</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── Variant stock adjustment modal ── #}
+<div class="modal fade" id="variantStockAdjustModal" tabindex="-1" aria-labelledby="variantStockAdjustModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="variantStockAdjustModalLabel">Adjust Variant Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="variantStockAdjustForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3 p-3 rounded" style="background:#f8f5f0;">
+                        <div class="fw-semibold" id="vsa_label"></div>
+                        <div class="small text-muted">SKU: <code id="vsa_sku"></code></div>
+                        <div class="small text-muted">Current stock: <strong id="vsa_stock"></strong></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Stock change <span class="text-danger">*</span></label>
+                        <input type="number" name="delta" id="vsa_delta" class="form-control" placeholder="e.g. 3 or -1" required>
+                        <div class="form-text">Use a positive number to add stock, like <code>3</code>. Use a negative number to remove stock, like <code>-1</code>.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Reason <span class="text-danger">*</span></label>
+                        <select name="reason" id="vsa_reason" class="form-select" required>
+                            <option value="PURCHASE">Made / received more stock</option>
+                            <option value="SALE">Item sold</option>
+                            <option value="RETURN">Customer return</option>
+                            <option value="DAMAGE">Damaged / removed stock</option>
+                            <option value="MANUAL_ADJUSTMENT">Manual count correction</option>
+                            <option value="INITIAL_STOCK">Initial count setup</option>
+                        </select>
+                        <div class="form-text">This reason is saved in the inventory ledger.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-medium">Note</label>
+                        <input type="text" name="note" id="vsa_note" class="form-control" placeholder="Optional note, e.g. counted at craft fair">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark">Save Stock Change</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {% endblock %}

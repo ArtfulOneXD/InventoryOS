@@ -13,6 +13,15 @@ class InventoryItem(BaseModel):
         Product,
         on_delete=models.PROTECT,
         related_name="inventory_item",
+        null=True,
+        blank=True,
+    )
+    variant = models.OneToOneField(
+        "catalog.ProductVariant",
+        on_delete=models.CASCADE,
+        related_name="inventory_item",
+        null=True,
+        blank=True,
     )
     quantity_available = models.IntegerField(default=0)
     low_stock_threshold = models.PositiveIntegerField(default=0)
@@ -23,10 +32,18 @@ class InventoryItem(BaseModel):
                 condition=Q(quantity_available__gte=0),
                 name="inventory_item_quantity_available_gte_0",
             ),
+            models.CheckConstraint(
+                condition=Q(product__isnull=False) | Q(variant__isnull=False),
+                name="inventory_item_has_product_or_variant",
+            ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.product.sku}: {self.quantity_available}"
+        if self.variant_id:
+            return f"{self.variant.sku}: {self.quantity_available}"
+        if self.product_id:
+            return f"{self.product.sku}: {self.quantity_available}"
+        return f"{self.id}: {self.quantity_available}"
 
     @property
     def is_low_stock(self) -> bool:
@@ -56,7 +73,14 @@ class InventoryLedger(models.Model):
         on_delete=models.PROTECT,
         related_name="inventory_ledger_entries",
     )
-    sku_snapshot = models.CharField(max_length=64)
+    variant = models.ForeignKey(
+        "catalog.ProductVariant",
+        on_delete=models.SET_NULL,
+        related_name="ledger_entries",
+        null=True,
+        blank=True,
+    )
+    sku_snapshot = models.CharField(max_length=100)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

@@ -327,9 +327,6 @@
                     <a class="nav-link {% block nav_products %}{% endblock %}" href="{% url 'dashboard:product_list' %}">Products</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% block nav_low_stock %}{% endblock %}" href="{% url 'dashboard:low_stock' %}">Low Stock</a>
-                </li>
-                <li class="nav-item">
                     <a class="nav-link {% block nav_record_sale %}{% endblock %}" href="{% url 'dashboard:record_sale' %}">Record Sale</a>
                 </li>
                 <li class="nav-item">
@@ -340,8 +337,9 @@
                 </li>
             </ul>
             <div class="d-flex align-items-center gap-3">
+                <a href="{% url 'storefront:home' %}" class="text-white-50 small text-decoration-none" style="opacity:0.7;">View Store</a>
                 <span class="text-white-50 small">{{ request.user.username }}</span>
-                <form method="post" action="/logout/" class="m-0">
+                <form method="post" action="{% url 'logout' %}" class="m-0">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-sm btn-outline-light">Sign out</button>
                 </form>

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Add Product — Choose Category — InventoryOS{% endblock %}
+{% block nav_products %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+    .cat-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 2rem 1rem;
+        border: 2px solid #e8e3dc;
+        border-radius: 12px;
+        background: #fff;
+        cursor: pointer;
+        text-align: center;
+        transition: border-color 0.14s, background 0.14s, transform 0.1s;
+        width: 100%;
+        font-family: inherit;
+    }
+
+    .cat-card:hover {
+        border-color: #1c1917;
+        background: #faf9f7;
+        transform: translateY(-2px);
+    }
+
+    .cat-card:active {
+        transform: translateY(0);
+    }
+
+    .cat-card-name {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        color: #1c1917;
+        line-height: 1.2;
+    }
+
+    .cat-card-sub {
+        font-size: 0.75rem;
+        color: #a8a29e;
+        letter-spacing: 0.04em;
+    }
+
+    .divider-or {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        color: #a8a29e;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin: 2rem 0;
+    }
+
+    .divider-or::before,
+    .divider-or::after {
+        content: "";
+        flex: 1;
+        border-top: 1px solid #e8e3dc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="{% url 'dashboard:product_list' %}" class="text-muted small text-decoration-none">← Products</a>
+    <h1 class="h4 mb-0 fw-semibold mt-1">Add Product</h1>
+    <p class="text-muted small mt-1 mb-0">Step 1 of 2 — Choose a category</p>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div class="alert alert-{{ msg.tags }} alert-dismissible mb-4" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endfor %}
+{% endif %}
+
+<div class="card border-0 shadow-sm" style="max-width: 680px;">
+    <div class="card-body p-4">
+
+        {% if categories %}
+        {# ── Existing category cards ── #}
+        <p class="fw-medium mb-3" style="font-size:0.875rem; color:#78716c; text-transform:uppercase; letter-spacing:0.06em;">Existing categories</p>
+        <div class="row g-3 mb-0">
+            {% for cat in categories %}
+            <div class="col-6 col-md-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="category_id" value="{{ cat.pk }}">
+                    <button type="submit" class="cat-card">
+                        <span class="cat-card-name">{{ cat.name }}</span>
+                        <span class="cat-card-sub">Cloudinary: Assets/{{ cat.name }}/…</span>
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {# ── Divider ── #}
+        <div class="divider-or">or create new</div>
+
+        {# ── New category input ── #}
+        <form method="post">
+            {% csrf_token %}
+            <label class="form-label fw-medium">New category name</label>
+            <div class="input-group">
+                <input
+                    type="text"
+                    name="new_category_name"
+                    class="form-control"
+                    placeholder="e.g. Rings, Anklets…"
+                    autocomplete="off"
+                    autofocus
+                >
+                <button type="submit" class="btn btn-dark">Create &amp; Continue →</button>
+            </div>
+            <div class="form-text">
+                Creates a new category and a matching folder in Cloudinary under <code>Assets/</code>.
+            </div>
+        </form>
+
+    </div>
+</div>
+
+{% endblock %}

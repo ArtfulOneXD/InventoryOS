@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "storefront",
     "orders",
     "payments",
+    "account",
 ]
 
 MIDDLEWARE = [
@@ -108,9 +109,9 @@ SQUARE_REDIRECT_URL = env("SQUARE_REDIRECT_URL", default="http://localhost:8000/
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "users.CustomUser"
 
-LOGIN_URL = "/login/"
-LOGIN_REDIRECT_URL = "/dashboard/"
-LOGOUT_REDIRECT_URL = "/login/"
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/account/"   # overridden per-role in CustomLoginView
+LOGOUT_REDIRECT_URL = "/"
 
 from django.contrib.messages import constants as messages  # noqa: E402
 

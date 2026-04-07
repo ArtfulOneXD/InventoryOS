@@ -54,36 +54,95 @@
 
 {# ── Stat cards ── #}
 <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-4">
+    <div class="col-12 col-sm-6 col-lg-3">
         <div class="stat-card shadow-sm">
             <p class="stat-label">Active Products</p>
             <p class="stat-value">{{ total_active }}</p>
         </div>
     </div>
 
-    <div class="col-12 col-sm-4">
-        <a href="{% url 'dashboard:low_stock' %}" class="text-decoration-none d-block h-100">
+    <div class="col-12 col-sm-6 col-lg-3">
+        <a href="{% url 'dashboard:product_list' %}?status=low_stock" class="text-decoration-none d-block h-100">
             <div class="stat-card shadow-sm {% if low_stock_count > 0 %}has-warn{% endif %}">
-                <p class="stat-label">Low Stock</p>
+                <p class="stat-label">Low Stock Variants</p>
                 <p class="stat-value {% if low_stock_count > 0 %}warn{% endif %}">{{ low_stock_count }}</p>
             </div>
         </a>
     </div>
 
-    <div class="col-12 col-sm-4">
-        <div class="stat-card shadow-sm {% if sold_out_count > 0 %}has-danger{% endif %}">
-            <p class="stat-label">Sold Out</p>
-            <p class="stat-value {% if sold_out_count > 0 %}danger{% endif %}">{{ sold_out_count }}</p>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <a href="{% url 'dashboard:product_list' %}?status=sold_out" class="text-decoration-none d-block h-100">
+            <div class="stat-card shadow-sm {% if sold_out_count > 0 %}has-danger{% endif %}">
+                <p class="stat-label">Sold Out Variants</p>
+                <p class="stat-value {% if sold_out_count > 0 %}danger{% endif %}">{{ sold_out_count }}</p>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="stat-card shadow-sm">
+            <p class="stat-label">Revenue This Month</p>
+            <p class="stat-value" style="font-size:1.9rem;">${{ revenue_this_month }}</p>
         </div>
     </div>
 </div>
 
 {# ── Quick actions ── #}
 <div class="d-flex flex-wrap gap-2 mb-5">
-    <a href="{% url 'dashboard:product_add' %}" class="btn btn-dark">+ Add Product</a>
+    <a href="{% url 'dashboard:product_category_select' %}" class="btn btn-dark">+ Add Product</a>
     <a href="{% url 'dashboard:record_sale' %}" class="btn btn-outline-secondary">Record Sale</a>
-    <a href="{% url 'dashboard:low_stock' %}" class="btn btn-outline-secondary">View Low Stock</a>
+    <a href="{% url 'dashboard:product_list' %}?status=low_stock" class="btn btn-outline-secondary">View Low Stock Variants</a>
 </div>
+
+{# ── Recent orders ── #}
+<p class="section-label">Recent Orders</p>
+
+{% if recent_orders %}
+<div class="card border-0 shadow-sm mb-5">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">Order</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in recent_orders %}
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'dashboard:order_detail' order.order_number %}'">
+                    <td class="ps-3">
+                        <a href="{% url 'dashboard:order_detail' order.order_number %}" class="fw-medium text-decoration-none text-dark">
+                            {{ order.order_number }}
+                        </a>
+                    </td>
+                    <td class="text-muted">{{ order.customer_full_name }}</td>
+                    <td>
+                        {% if order.status == "paid" %}
+                            <span class="badge bg-success-subtle text-success-emphasis">Paid</span>
+                        {% elif order.status == "pending_payment" %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis">Pending</span>
+                        {% elif order.status == "fulfilled" %}
+                            <span class="badge bg-info-subtle text-info-emphasis">Fulfilled</span>
+                        {% elif order.status == "cancelled" %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Cancelled</span>
+                        {% else %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis">{{ order.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-3 fw-medium">${{ order.subtotal }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm mb-5">
+    <div class="card-body text-center py-4 text-muted">No orders yet.</div>
+</div>
+{% endif %}
 
 {# ── Recent activity ── #}
 <p class="section-label">Recent Activity</p>
@@ -132,7 +191,7 @@
                         {% endif %}
                     </td>
                     <td class="text-end text-muted">{{ entry.resulting_quantity }}</td>
-                    <td class="text-muted small">{{ entry.actor.username }}</td>
+                    <td class="text-muted small">{{ entry.actor.username|default:"system" }}</td>
                     <td class="pe-3 text-muted small">{{ entry.created_at|date:"M j, g:i a" }}</td>
                 </tr>
                 {% endfor %}

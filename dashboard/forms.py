@@ -2,8 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
-from catalog.models import Category, Product, ProductStatus, Supplier
-from inventory.models import InventoryItem, SaleChannel
+from catalog.models import Category, Product, ProductStatus, ProductVariant, Supplier
+from inventory.models import InventoryItem, InventoryReason, SaleChannel
 
 
 class ProductForm(forms.ModelForm):
@@ -31,6 +31,12 @@ class ProductForm(forms.ModelForm):
         widget=forms.FileInput(attrs={"class": "form-control", "accept": "image/*"}),
     )
 
+    def __init__(self, *args, include_inventory=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not include_inventory:
+            self.fields.pop("quantity", None)
+            self.fields.pop("low_stock_threshold", None)
+
     class Meta:
         model = Product
         fields = [
@@ -46,6 +52,7 @@ class ProductForm(forms.ModelForm):
             "description",
             "is_one_of_a_kind",
             "barcode",
+            "cloudinary_folder",
         ]
         # image and slug are excluded — both handled in the view
         widgets = {
@@ -61,6 +68,7 @@ class ProductForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
             "is_one_of_a_kind": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "barcode": forms.TextInput(attrs={"class": "form-control font-monospace", "placeholder": "Optional"}),
+            "cloudinary_folder": forms.TextInput(attrs={"class": "form-control font-monospace", "placeholder": "Assets/{Category}/{Product folder}"}),
         }
         labels = {
             "supplier": "Source / Maker",
@@ -68,6 +76,66 @@ class ProductForm(forms.ModelForm):
             "cost": "Cost (optional)",
             "barcode": "Barcode (optional)",
         }
+
+
+class VariantForm(forms.ModelForm):
+    initial_stock = forms.IntegerField(
+        min_value=0,
+        initial=0,
+        label="Initial stock",
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    class Meta:
+        model = ProductVariant
+        fields = ["option_type", "option_label", "sku", "price", "is_active"]
+        widgets = {
+            "option_type": forms.TextInput(attrs={"class": "form-control", "placeholder": "Usually Color"}),
+            "option_label": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. green"}),
+            "sku": forms.TextInput(attrs={"class": "form-control font-monospace", "placeholder": "e.g. BRA-DRG-GRN"}),
+            "price":        forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+            "is_active":    forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+        labels = {
+            "option_type": "What changes?",
+            "option_label": "Color / folder name",
+            "is_active":    "Active",
+        }
+
+
+class VariantStockAdjustmentForm(forms.Form):
+    delta = forms.IntegerField(
+        label="Stock change",
+        widget=forms.NumberInput(attrs={
+            "class": "form-control",
+            "placeholder": "e.g. 3 or -1",
+        }),
+    )
+    reason = forms.ChoiceField(
+        choices=[
+            (InventoryReason.PURCHASE, "Made / received more stock"),
+            (InventoryReason.SALE, "Item sold"),
+            (InventoryReason.RETURN, "Customer return"),
+            (InventoryReason.DAMAGE, "Damaged / removed stock"),
+            (InventoryReason.MANUAL_ADJUSTMENT, "Manual count correction"),
+            (InventoryReason.INITIAL_STOCK, "Initial count setup"),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    note = forms.CharField(
+        required=False,
+        label="Note",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Optional note, e.g. counted at craft fair",
+        }),
+    )
+
+    def clean_delta(self):
+        delta = self.cleaned_data["delta"]
+        if delta == 0:
+            raise forms.ValidationError("Stock change cannot be 0.")
+        return delta
 
 
 class UserCreateForm(UserCreationForm):
@@ -93,9 +161,15 @@ class UserCreateForm(UserCreationForm):
 
 
 class RecordSaleForm(forms.Form):
-    product = forms.ModelChoiceField(
-        queryset=Product.objects.filter(status=ProductStatus.ACTIVE).order_by("title"),
-        empty_label="Select a product…",
+    variant = forms.ModelChoiceField(
+        queryset=ProductVariant.objects.filter(
+            product__status=ProductStatus.ACTIVE,
+            is_active=True,
+        )
+        .select_related("product", "inventory_item")
+        .order_by("product__title", "-is_default", "option_label"),
+        empty_label="Select item sold…",
+        label="Item sold",
         widget=forms.Select(attrs={"class": "form-select form-select-lg"}),
     )
     quantity = forms.IntegerField(
@@ -116,3 +190,12 @@ class RecordSaleForm(forms.Form):
             "placeholder": "e.g. market sale, customer name…",
         }),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["variant"].label_from_instance = self._variant_label
+
+    @staticmethod
+    def _variant_label(variant):
+        label = variant.option_label or "default"
+        return f"{variant.product.title} — {label} ({variant.sku}, stock: {variant.available_stock})"

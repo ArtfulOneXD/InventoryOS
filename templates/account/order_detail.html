@@ -1,0 +1,126 @@
+{% extends "storefront/base.html" %}
+{% load cloudinary %}
+
+{% block title %}{{ order.order_number }} — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+{% include "account/base_account.html" %}
+<style>
+    .item-grid {
+        display: grid;
+        grid-template-columns: 56px 1fr auto;
+        gap: 0.75rem 1rem;
+        align-items: center;
+        padding: 0.85rem 0;
+        border-bottom: 1px solid #f0ece6;
+        font-size: 0.875rem;
+    }
+
+    .item-grid:last-child { border-bottom: none; }
+
+    .item-thumb {
+        width: 56px;
+        height: 56px;
+        object-fit: cover;
+        border-radius: 4px;
+        background: #f5f4f2;
+    }
+
+    .item-thumb-placeholder {
+        width: 56px;
+        height: 56px;
+        border-radius: 4px;
+        background: #f5f4f2;
+    }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.4rem 2rem;
+        font-size: 0.875rem;
+        line-height: 1.7;
+        color: #44403c;
+    }
+
+    .detail-grid strong { color: #1c1917; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="acct-section">
+<div class="container">
+
+    <p class="section-label">Your Account</p>
+
+    <div class="acct-layout">
+
+        <nav class="acct-sidebar">
+            <a href="{% url 'account_home' %}" class="acct-sidebar-link">Overview</a>
+            <a href="{% url 'account_orders' %}" class="acct-sidebar-link active">Orders</a>
+            <a href="{% url 'account_profile' %}" class="acct-sidebar-link">Profile</a>
+            <a href="{% url 'account_address' %}" class="acct-sidebar-link">Address</a>
+        </nav>
+
+        <div>
+            <div style="margin-bottom:1.5rem;">
+                <a href="{% url 'account_orders' %}" style="font-size:0.82rem;color:#a8a29e;text-decoration:none;">← Order History</a>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.75rem;flex-wrap:wrap;">
+                <h1 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:1.5rem;font-weight:500;color:#1c1917;margin:0;">
+                    {{ order.order_number }}
+                </h1>
+                {% include "account/_status_badge.html" with status=order.status %}
+                <span style="font-size:0.82rem;color:#a8a29e;">{{ order.created_at|date:"N j, Y" }}</span>
+            </div>
+
+            {# Items #}
+            <div class="acct-card">
+                <p class="acct-card-title">Items</p>
+                {% for item in order.items.all %}
+                <div class="item-grid">
+                    <div>
+                        {% if item.product and item.product.image %}
+                        {% cloudinary item.product.image width=56 height=56 crop="fill" class="item-thumb" %}
+                        {% else %}
+                        <div class="item-thumb-placeholder"></div>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div style="font-weight:500;color:#1c1917;">{{ item.title_snapshot }}</div>
+                        <div style="font-size:0.8rem;color:#a8a29e;">
+                            ${{ item.price_snapshot }} × {{ item.quantity }}
+                        </div>
+                    </div>
+                    <div style="font-weight:600;color:#1c1917;">${{ item.line_total }}</div>
+                </div>
+                {% endfor %}
+
+                <div style="display:flex;justify-content:space-between;font-weight:700;color:#1c1917;padding-top:1rem;margin-top:0.5rem;border-top:1px solid #e7e5e4;">
+                    <span>Total</span>
+                    <span>${{ order.subtotal }}</span>
+                </div>
+            </div>
+
+            {# Shipping address #}
+            <div class="acct-card">
+                <p class="acct-card-title">Shipped To</p>
+                <div style="font-size:0.875rem;color:#44403c;line-height:1.8;">
+                    {{ order.customer_full_name }}<br>
+                    {{ order.shipping_address_line1 }}
+                    {% if order.shipping_address_line2 %}<br>{{ order.shipping_address_line2 }}{% endif %}<br>
+                    {{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}<br>
+                    {{ order.shipping_country }}
+                </div>
+            </div>
+
+            <p style="font-size:0.82rem;color:#a8a29e;margin-top:0.5rem;">
+                Need help with this order? Contact us at
+                <a href="mailto:hello@lorastreasures.com" style="color:#78716c;">hello@lorastreasures.com</a>
+            </p>
+        </div>
+
+    </div>
+</div>
+</section>
+{% endblock %}

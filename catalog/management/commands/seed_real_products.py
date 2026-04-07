@@ -12,7 +12,7 @@ Run:
 
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.text import slugify
 
@@ -73,8 +73,8 @@ PRODUCTS = [
     },
     # ── Bracelets ─────────────────────────────────────────────────────────────
     {
-        "title": "Green Snake Bracelet",
-        "sku": "BRA-SNK-GRN",
+        "title": "Snake Bracelet",
+        "sku": "BRA-SNK",
         "category": "Bracelets",
         "price": Decimal("30.00"),
         "image": "20251112_230426263_iOS_uovnny",
@@ -88,8 +88,8 @@ PRODUCTS = [
     },
     # ── Necklaces ─────────────────────────────────────────────────────────────
     {
-        "title": "Green Snake Necklace",
-        "sku": "NEC-SNK-GRN",
+        "title": "Snake Necklace",
+        "sku": "NEC-SNK",
         "category": "Necklaces",
         "price": Decimal("50.00"),
         "image": "20251112_230426263_iOS_ugonmt",
@@ -107,8 +107,21 @@ PRODUCTS = [
 class Command(BaseCommand):
     help = "Wipe existing products and seed the 11 real products for Lora's Treasures."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--confirm-delete",
+            action="store_true",
+            help="Confirm that all existing products and inventory should be deleted first.",
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if not options["confirm_delete"]:
+            raise CommandError(
+                "This command deletes all existing products and inventory. "
+                "Re-run with --confirm-delete if that is intentional."
+            )
+
         InventoryItem.objects.all().delete()
         deleted, _ = Product.objects.all().delete()
         self.stdout.write(f"Deleted {deleted} existing product record(s).")

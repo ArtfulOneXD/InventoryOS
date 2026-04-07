@@ -12,6 +12,6 @@ urlpatterns = [
     # Cart
     path("cart/", views.CartView.as_view(), name="cart"),
     path("cart/add/<uuid:product_id>/", views.AddToCartView.as_view(), name="cart_add"),
-    path("cart/update/<uuid:product_id>/", views.UpdateCartView.as_view(), name="cart_update"),
-    path("cart/remove/<uuid:product_id>/", views.RemoveFromCartView.as_view(), name="cart_remove"),
+    path("cart/update/<uuid:variant_id>/", views.UpdateCartView.as_view(), name="cart_update"),
+    path("cart/remove/<uuid:variant_id>/", views.RemoveFromCartView.as_view(), name="cart_remove"),
 ]

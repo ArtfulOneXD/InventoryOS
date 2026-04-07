@@ -56,10 +56,14 @@
 
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body p-4">
-            <label class="form-label">Product <span class="text-danger">*</span></label>
-            {{ form.product }}
-            {% if form.product.errors %}
-                <div class="text-danger small mt-1">{{ form.product.errors.0 }}</div>
+            <label class="form-label">{{ form.variant.label }} <span class="text-danger">*</span></label>
+            {{ form.variant }}
+            <div class="form-text">
+                Choose the exact color/variant sold, e.g. <code>Dragon Bracelet — green</code>.
+                The ledger reason will be saved as <strong>Sale</strong>.
+            </div>
+            {% if form.variant.errors %}
+                <div class="text-danger small mt-1">{{ form.variant.errors.0 }}</div>
             {% endif %}
         </div>
     </div>
