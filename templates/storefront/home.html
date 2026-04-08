@@ -4,98 +4,100 @@
 {% block title %}Lora's Treasures — Handmade Jewelry{% endblock %}
 {% block nav_home %}active{% endblock %}
 
-{% block extra_head %}
-<style>
-    .hero {
-        padding: 5rem 0 4rem;
-        text-align: center;
-    }
-
-    .hero-eyebrow {
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #a8a29e;
-        margin-bottom: 1.25rem;
-    }
-
-    .hero-title {
-        font-family: 'Cormorant Garamond', Georgia, serif;
-        font-size: clamp(2.5rem, 6vw, 4rem);
-        font-weight: 500;
-        letter-spacing: -0.5px;
-        line-height: 1.1;
-        color: #1c1917;
-        margin-bottom: 1.25rem;
-    }
-
-    .hero-sub {
-        font-size: 1.0625rem;
-        color: #78716c;
-        max-width: 480px;
-        margin: 0 auto 2.25rem;
-        line-height: 1.6;
-    }
-
-    .products-section {
-        padding: 3rem 0 4rem;
-    }
-
-    .products-header {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        margin-bottom: 1.5rem;
-    }
-</style>
-{% endblock %}
-
 {% block content %}
 
-{# ── Hero ── #}
-<section class="hero">
-    <div class="container">
-        <p class="hero-eyebrow">Handmade Jewelry</p>
-        <h1 class="hero-title">Made with love,<br>worn with joy</h1>
-        <p class="hero-sub">Each piece is crafted by hand, one at a time. Browse our collection of unique jewelry made to be treasured.</p>
-        <a href="{% url 'storefront:shop' %}" class="btn-primary-dark">Shop Now</a>
+{# ─────────────────────────────────────────────── Hero ── #}
+<section class="pt-24 pb-20 text-center px-5">
+    <div class="max-w-2xl mx-auto">
+        <p class="fade-up text-xs font-semibold tracking-widest2 uppercase text-stone-400 mb-6">
+            Handmade Jewelry
+        </p>
+        <h1 class="fade-up delay-1 font-serif text-5xl sm:text-6xl font-medium leading-[1.08] text-stone-900 mb-6">
+            Made with love,<br>worn with joy
+        </h1>
+        <p class="fade-up delay-2 text-base text-stone-500 leading-relaxed max-w-md mx-auto mb-10">
+            Each piece is crafted by hand, one at a time. Browse our collection of unique jewelry made to be treasured.
+        </p>
+        <div class="fade-up delay-3">
+            <a href="{% url 'storefront:shop' %}"
+               class="inline-flex items-center gap-2 px-8 py-3.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.98]">
+                Shop the Collection
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+        </div>
     </div>
 </section>
 
-{# ── New arrivals ── #}
-<section class="products-section" style="background:#fff; border-top:1px solid #e8e3dc; border-bottom:1px solid #e8e3dc;">
-    <div class="container">
-        <div class="products-header">
-            <p class="section-label mb-0">New Arrivals</p>
-            <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft" style="padding:0.35rem 1rem; font-size:0.8125rem;">View all</a>
+{# ─────────────────────────────────────── Thin divider ── #}
+<div class="max-w-6xl mx-auto px-5 sm:px-8">
+    <hr class="border-cream-300">
+</div>
+
+{# ──────────────────────────────────────── New arrivals ── #}
+<section class="py-16 px-5 sm:px-8">
+    <div class="max-w-6xl mx-auto">
+
+        <div class="flex items-baseline justify-between mb-8">
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Collection</p>
+                <h2 class="font-serif text-3xl font-medium text-stone-900">New Arrivals</h2>
+            </div>
+            <a href="{% url 'storefront:shop' %}"
+               class="text-sm font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 decoration-cream-300 hover:decoration-stone-400 transition-all duration-150">
+                View all
+            </a>
         </div>
 
         {% if products %}
-        <div class="row g-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {% for product in products %}
-            <div class="col-6 col-md-4 col-lg-3">
-                <a href="{% url 'storefront:product_detail' product.slug %}" class="product-card">
-                    <div class="img-wrap">
-                        {% include "storefront/_product_card_image.html" with product=product %}
-                        {% if product.is_sold_out %}
-                            <span class="badge-sold-out">Sold Out</span>
-                        {% elif product.is_low_stock %}
-                            <span class="badge-low-stock">Low Stock</span>
-                        {% endif %}
-                    </div>
-                    <div class="card-info">
-                        <p class="card-cat">{{ product.category.name|default:"" }}</p>
-                        <p class="card-title">{{ product.title }}</p>
-                        <p class="card-price">${{ product.price }}</p>
-                    </div>
-                </a>
-            </div>
+            <a href="{% url 'storefront:product_detail' product.slug %}"
+               class="product-card group block bg-white border border-cream-300 rounded-xl overflow-hidden hover:shadow-hover hover:-translate-y-0.5 transition-all duration-300 text-current no-underline"
+               data-reveal data-delay="{{ forloop.counter0|add:'0' }}">
+
+                <div class="aspect-square overflow-hidden bg-cream-200 relative">
+                    {% include "storefront/_product_card_image.html" with product=product %}
+
+                    {% if product.is_sold_out %}
+                    <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
+                        Sold Out
+                    </span>
+                    {% elif product.is_low_stock %}
+                    <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-amber-500/85 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
+                        Low Stock
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="p-4">
+                    <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ product.category.name|default:"" }}</p>
+                    <p class="text-sm font-medium text-stone-900 leading-snug mb-1.5">{{ product.title }}</p>
+                    <p class="text-sm font-semibold text-stone-900">${{ product.price }}</p>
+                </div>
+            </a>
             {% endfor %}
         </div>
         {% else %}
-        <p class="text-muted text-center py-5">No products available yet.</p>
+        <p class="text-center text-stone-400 py-16">No products available yet.</p>
         {% endif %}
+
+    </div>
+</section>
+
+{# ──────────────────────────────────────────────── CTA ── #}
+<section class="py-16 border-t border-cream-300">
+    <div class="max-w-xl mx-auto text-center px-5">
+        <p class="font-serif text-2xl font-medium text-stone-700 mb-4" data-reveal>
+            Every piece tells a story.
+        </p>
+        <p class="text-sm text-stone-500 leading-relaxed mb-8" data-reveal data-delay="80">
+            Handcrafted in small batches, each piece is unique. When it's gone, it's gone.
+        </p>
+        <a href="{% url 'storefront:shop' %}"
+           class="inline-flex items-center px-6 py-3 border border-cream-300 text-stone-700 text-sm font-medium rounded-lg hover:border-stone-400 hover:text-stone-900 hover:bg-cream-200 transition-all duration-200"
+           data-reveal data-delay="140">
+            Browse the full collection
+        </a>
     </div>
 </section>
 

@@ -2,154 +2,52 @@
 
 {% block title %}Checkout — Lora's Treasures{% endblock %}
 
-{% block extra_head %}
-<style>
-    .gateway-section {
-        padding: 4rem 0 6rem;
-    }
-
-    .gateway-title {
-        font-family: 'Cormorant Garamond', Georgia, serif;
-        font-size: 2rem;
-        font-weight: 500;
-        color: #1c1917;
-        margin-bottom: 0.5rem;
-        letter-spacing: -0.2px;
-    }
-
-    .gateway-subtitle {
-        font-size: 0.9rem;
-        color: #78716c;
-        margin-bottom: 3rem;
-    }
-
-    .gateway-cards {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1.5rem;
-        max-width: 700px;
-        margin: 0 auto;
-    }
-
-    @media (max-width: 600px) {
-        .gateway-cards { grid-template-columns: 1fr; }
-    }
-
-    .gateway-card {
-        border: 1px solid #e7e5e4;
-        border-radius: 8px;
-        padding: 2rem 1.75rem;
-        background: #fff;
-    }
-
-    .gateway-card.primary {
-        border-color: #1c1917;
-    }
-
-    .gateway-card-heading {
-        font-family: 'Cormorant Garamond', Georgia, serif;
-        font-size: 1.35rem;
-        font-weight: 600;
-        color: #1c1917;
-        margin-bottom: 0.4rem;
-    }
-
-    .gateway-card-text {
-        font-size: 0.85rem;
-        color: #78716c;
-        margin-bottom: 1.75rem;
-        line-height: 1.5;
-    }
-
-    .btn-gateway-primary {
-        display: block;
-        width: 100%;
-        text-align: center;
-        background: #1c1917;
-        color: #fff;
-        border: none;
-        padding: 0.75rem 1.25rem;
-        border-radius: 4px;
-        font-size: 0.875rem;
-        font-weight: 500;
-        letter-spacing: 0.03em;
-        text-decoration: none;
-        cursor: pointer;
-        transition: opacity 0.15s;
-    }
-
-    .btn-gateway-primary:hover { opacity: 0.85; color: #fff; }
-
-    .btn-gateway-secondary {
-        display: block;
-        width: 100%;
-        text-align: center;
-        background: transparent;
-        color: #1c1917;
-        border: 1px solid #1c1917;
-        padding: 0.75rem 1.25rem;
-        border-radius: 4px;
-        font-size: 0.875rem;
-        font-weight: 500;
-        letter-spacing: 0.03em;
-        text-decoration: none;
-        cursor: pointer;
-        transition: background 0.15s, color 0.15s;
-    }
-
-    .btn-gateway-secondary:hover {
-        background: #1c1917;
-        color: #fff;
-    }
-
-    .gateway-footer {
-        text-align: center;
-        margin-top: 2rem;
-        font-size: 0.82rem;
-        color: #a8a29e;
-    }
-
-    .gateway-footer a {
-        color: #78716c;
-        text-decoration: underline;
-    }
-
-    .gateway-footer a:hover { color: #1c1917; }
-</style>
-{% endblock %}
-
 {% block content %}
-<section class="gateway-section">
-<div class="container" style="max-width: 760px;">
+<section class="py-20 pb-28 px-5">
+    <div class="max-w-xl mx-auto">
 
-    <div style="text-align: center; margin-bottom: 2.5rem;">
-        <p class="section-label">Checkout</p>
-        <h1 class="gateway-title">How would you like to continue?</h1>
-        <p class="gateway-subtitle">No account is required to complete your purchase.</p>
-    </div>
-
-    <div class="gateway-cards">
-
-        {# — PRIMARY: Guest checkout — #}
-        <div class="gateway-card primary">
-            <p class="gateway-card-heading">Continue as Guest</p>
-            <p class="gateway-card-text">No account needed — just fill in your details and pay. Fast and simple.</p>
-            <a href="{% url 'checkout' %}" class="btn-gateway-primary">Continue as Guest</a>
+        <div class="text-center mb-12">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3 fade-up">Checkout</p>
+            <h1 class="font-serif text-4xl font-medium text-stone-900 mb-3 fade-up delay-1">How would you like to continue?</h1>
+            <p class="text-sm text-stone-500 fade-up delay-2">No account required to complete your purchase.</p>
         </div>
 
-        {# — SECONDARY: Sign in — #}
-        <div class="gateway-card">
-            <p class="gateway-card-heading">Sign In</p>
-            <p class="gateway-card-text">Already have an account? Sign in to use your saved details.</p>
-            <a href="{% url 'login' %}?next={% url 'checkout' %}" class="btn-gateway-secondary">Sign In</a>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 fade-up delay-3">
+
+            {# Guest checkout — primary #}
+            <div class="bg-white border-2 border-stone-900 rounded-2xl p-7 flex flex-col">
+                <p class="font-serif text-xl font-medium text-stone-900 mb-2">Continue as Guest</p>
+                <p class="text-sm text-stone-500 leading-relaxed mb-6 flex-1">
+                    No account needed — fill in your details and pay. Fast and simple.
+                </p>
+                <a href="{% url 'checkout' %}"
+                   class="flex items-center justify-center px-5 py-2.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.98]">
+                    Continue as Guest
+                </a>
+            </div>
+
+            {# Sign in — secondary #}
+            <div class="bg-white border border-cream-300 rounded-2xl p-7 flex flex-col">
+                <p class="font-serif text-xl font-medium text-stone-900 mb-2">Sign In</p>
+                <p class="text-sm text-stone-500 leading-relaxed mb-6 flex-1">
+                    Already have an account? Sign in to use your saved details.
+                </p>
+                <a href="{% url 'login' %}?next={% url 'checkout' %}"
+                   class="flex items-center justify-center px-5 py-2.5 border border-stone-900 text-stone-900 text-sm font-medium rounded-lg hover:bg-stone-900 hover:text-white transition-all duration-200">
+                    Sign In
+                </a>
+            </div>
+
         </div>
 
+        <p class="text-center text-xs text-stone-400 mt-8 fade-up delay-4">
+            New here?
+            <a href="{% url 'register' %}" class="text-stone-600 underline underline-offset-2 hover:text-stone-900 transition-colors duration-150">
+                Create a free account
+            </a>
+            — or continue as guest above.
+        </p>
+
     </div>
-
-    <p class="gateway-footer">
-        New here? <a href="{% url 'register' %}">Create a free account</a> — or just continue as a guest above.
-    </p>
-
-</div>
 </section>
 {% endblock %}

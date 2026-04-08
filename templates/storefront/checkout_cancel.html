@@ -3,23 +3,31 @@
 {% block title %}Payment Cancelled — Lora's Treasures{% endblock %}
 
 {% block content %}
-<section style="padding: 5rem 0; text-align: center;">
-<div class="container">
+<section class="py-20 pb-28 px-5 text-center">
+    <div class="max-w-lg mx-auto">
 
-    <div style="width:56px; height:56px; background:#fef2f2; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 1.5rem; font-size:1.5rem;">✕</div>
+        <div class="w-14 h-14 rounded-full bg-red-50 border border-red-100 flex items-center justify-center mx-auto mb-6 fade-up text-red-400 text-xl">
+            ✕
+        </div>
 
-    <h1 style="font-family:'Cormorant Garamond',Georgia,serif; font-size:2.25rem; font-weight:500; color:#1c1917; margin-bottom:0.75rem;">Payment cancelled</h1>
-    <p style="font-size:1rem; color:#78716c; max-width:400px; margin:0 auto 2rem; line-height:1.6;">
-        No worries — your payment was not processed.
-        {% if order %}Your order <strong>{{ order.order_number }}</strong> has been cancelled.{% endif %}
-        Your cart is still intact if you'd like to try again.
-    </p>
+        <h1 class="font-serif text-4xl font-medium text-stone-900 mb-3 fade-up delay-1">Payment cancelled</h1>
+        <p class="text-sm text-stone-500 leading-relaxed max-w-sm mx-auto mb-10 fade-up delay-2">
+            No worries — your payment was not processed.
+            {% if order %}Your order <strong class="text-stone-700">{{ order.order_number }}</strong> has been cancelled.{% endif %}
+            Your cart is still intact if you'd like to try again.
+        </p>
 
-    <div class="d-flex gap-3 justify-content-center flex-wrap">
-        <a href="{% url 'storefront:cart' %}" class="btn-primary-dark">Return to Cart</a>
-        <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft">Continue Shopping</a>
+        <div class="flex items-center justify-center gap-3 flex-wrap fade-up delay-3">
+            <a href="{% url 'storefront:cart' %}"
+               class="inline-flex items-center px-6 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                Return to Cart
+            </a>
+            <a href="{% url 'storefront:shop' %}"
+               class="inline-flex items-center px-6 py-2.5 border border-cream-300 text-stone-700 text-sm font-medium rounded-lg hover:border-stone-300 hover:bg-cream-100 transition-all duration-200">
+                Continue Shopping
+            </a>
+        </div>
+
     </div>
-
-</div>
 </section>
 {% endblock %}

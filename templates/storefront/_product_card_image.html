@@ -1,10 +1,10 @@
 {% load cloudinary %}
 {% with img=product.primary_image %}
 {% if img %}
-  {% cloudinary img.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
+  {% cloudinary img.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover card-img-zoom" %}
 {% elif product.image %}
-  {% cloudinary product.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="d-block" %}
+  {% cloudinary product.image width=800 height=800 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover card-img-zoom" %}
 {% else %}
-  <div class="img-placeholder">No image</div>
+  <div class="w-full h-full flex items-center justify-center text-stone-400 text-xs tracking-widest uppercase">No image</div>
 {% endif %}
 {% endwith %}

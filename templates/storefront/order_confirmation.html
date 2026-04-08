@@ -3,51 +3,61 @@
 {% block title %}Order {{ order.order_number }} — Lora's Treasures{% endblock %}
 
 {% block content %}
-<section style="padding:3rem 0 5rem;">
-<div class="container" style="max-width:640px;">
+<section class="py-16 pb-24 px-5">
+    <div class="max-w-xl mx-auto">
 
-    <p class="section-label">Order Confirmation</p>
-    <h1 style="font-family:'Cormorant Garamond',Georgia,serif; font-size:2rem; font-weight:500; color:#1c1917; margin-bottom:0.25rem;">{{ order.order_number }}</h1>
-    <p style="color:#78716c; margin-bottom:2rem;">Placed {{ order.created_at|date:"F j, Y" }}</p>
-
-    {# Status #}
-    <div style="margin-bottom:1.5rem;">
-        {% if order.status == "paid" %}
-            <span style="background:#f0fdf4; color:#16a34a; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Payment Confirmed</span>
-        {% elif order.status == "pending_payment" %}
-            <span style="background:#fffbeb; color:#d97706; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Awaiting Payment</span>
-        {% elif order.status == "fulfilled" %}
-            <span style="background:#f0f9ff; color:#0369a1; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">Fulfilled</span>
-        {% else %}
-            <span style="background:#f5f5f5; color:#78716c; padding:0.4em 0.9em; border-radius:20px; font-size:0.875rem; font-weight:500;">{{ order.get_status_display }}</span>
-        {% endif %}
-    </div>
-
-    {# Items #}
-    <div style="background:#fff; border:1px solid #e8e3dc; border-radius:12px; padding:1.5rem; margin-bottom:1.5rem;">
-        <p class="section-label">Items</p>
-        {% for item in order.items.all %}
-        <div style="display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid #f0ece6; font-size:0.9375rem;">
-            <span style="font-weight:500; color:#1c1917;">{{ item.title_snapshot }}</span>
-            <span style="color:#78716c;">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+        <div class="mb-8 fade-up">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-2">Order Confirmation</p>
+            <h1 class="font-serif text-3xl font-medium text-stone-900 mb-1">{{ order.order_number }}</h1>
+            <p class="text-sm text-stone-500">Placed {{ order.created_at|date:"F j, Y" }}</p>
         </div>
-        {% endfor %}
-        <div style="display:flex; justify-content:space-between; font-size:1rem; font-weight:700; color:#1c1917; padding-top:1rem; margin-top:0.5rem; border-top:1px solid #e8e3dc;">
-            <span>Total</span><span>${{ order.subtotal }}</span>
+
+        {# Status badge #}
+        <div class="mb-6 fade-up delay-1">
+            {% if order.status == "paid" %}
+                <span class="inline-flex items-center px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full text-xs font-semibold tracking-wide">Payment Confirmed</span>
+            {% elif order.status == "pending_payment" %}
+                <span class="inline-flex items-center px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-semibold tracking-wide">Awaiting Payment</span>
+            {% elif order.status == "fulfilled" %}
+                <span class="inline-flex items-center px-3 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded-full text-xs font-semibold tracking-wide">Fulfilled</span>
+            {% else %}
+                <span class="inline-flex items-center px-3 py-1 bg-stone-100 text-stone-600 border border-stone-200 rounded-full text-xs font-semibold tracking-wide">{{ order.get_status_display }}</span>
+            {% endif %}
         </div>
+
+        {# Items #}
+        <div class="bg-white border border-cream-300 rounded-2xl p-6 mb-5 fade-up delay-2">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Items</p>
+
+            <div class="space-y-0">
+                {% for item in order.items.all %}
+                <div class="flex justify-between items-center py-2.5 border-b border-cream-200 last:border-0">
+                    <span class="text-sm font-medium text-stone-800">{{ item.title_snapshot }}</span>
+                    <span class="text-sm text-stone-500 tabular-nums">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
+                <span class="text-sm font-semibold text-stone-900">Total</span>
+                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.subtotal }}</span>
+            </div>
+        </div>
+
+        {# Shipping #}
+        <div class="bg-white border border-cream-300 rounded-2xl p-6 mb-8 fade-up delay-3">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">Shipping To</p>
+            <p class="text-sm font-medium text-stone-900 mb-0.5">{{ order.customer_full_name }}</p>
+            <p class="text-sm text-stone-500">{{ order.shipping_address_line1 }}</p>
+            {% if order.shipping_address_line2 %}<p class="text-sm text-stone-500">{{ order.shipping_address_line2 }}</p>{% endif %}
+            <p class="text-sm text-stone-500">{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}, {{ order.shipping_country }}</p>
+        </div>
+
+        <a href="{% url 'storefront:shop' %}"
+           class="inline-flex items-center px-6 py-2.5 border border-cream-300 text-stone-700 text-sm font-medium rounded-lg hover:border-stone-300 hover:bg-cream-100 transition-all duration-200 fade-up delay-4">
+            Back to Shop
+        </a>
+
     </div>
-
-    {# Customer info #}
-    <div style="background:#fff; border:1px solid #e8e3dc; border-radius:12px; padding:1.5rem; margin-bottom:2rem;">
-        <p class="section-label">Shipping To</p>
-        <p style="color:#1c1917; margin-bottom:0.25rem; font-weight:500;">{{ order.customer_full_name }}</p>
-        <p style="color:#78716c; font-size:0.9rem; margin-bottom:0.1rem;">{{ order.shipping_address_line1 }}</p>
-        {% if order.shipping_address_line2 %}<p style="color:#78716c; font-size:0.9rem; margin-bottom:0.1rem;">{{ order.shipping_address_line2 }}</p>{% endif %}
-        <p style="color:#78716c; font-size:0.9rem;">{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}, {{ order.shipping_country }}</p>
-    </div>
-
-    <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft">Back to Shop</a>
-
-</div>
 </section>
 {% endblock %}

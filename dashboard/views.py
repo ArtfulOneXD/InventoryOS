@@ -71,12 +71,20 @@ VARIANT_SKU_SUFFIX_MAP = {
     "WHITE": "WHT",
 }
 
+VARIANT_SKU_SUFFIX_ALIASES = set(VARIANT_SKU_SUFFIX_MAP) | set(VARIANT_SKU_SUFFIX_MAP.values()) | {
+    "ORANGE-GRY",
+    "PEACOCK-BLU",
+    "RED-GRY",
+}
+
 
 def _variant_sku_base(product):
     sku = product.sku or slugify(product.title).upper()
-    parts = sku.split("-")
-    if len(parts) > 2 and parts[-1].upper() in set(VARIANT_SKU_SUFFIX_MAP) | set(VARIANT_SKU_SUFFIX_MAP.values()):
-        return "-".join(parts[:-1])
+    upper_sku = sku.upper()
+    for suffix in sorted(VARIANT_SKU_SUFFIX_ALIASES, key=len, reverse=True):
+        marker = f"-{suffix}"
+        if upper_sku.endswith(marker) and len(upper_sku) > len(marker):
+            return sku[: -len(marker)]
     return sku
 
 

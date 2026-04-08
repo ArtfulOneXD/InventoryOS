@@ -6,6 +6,151 @@
 
 {% block extra_head %}
 <style>
+:root {
+    --dash-ink: #1c1917;
+    --dash-muted: #78716c;
+    --dash-line: #e8e3dc;
+    --dash-cream: #f8f5f0;
+    --dash-gold: #c47f16;
+    --dash-green: #15803d;
+}
+
+.edit-hero {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #e8e3dc;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 12% 20%, rgba(196,127,22,0.16), transparent 28%),
+        linear-gradient(135deg, #fffaf2 0%, #f8f5f0 58%, #efe8dc 100%);
+    padding: 1.25rem;
+    box-shadow: 0 14px 34px rgba(28,25,23,0.07);
+}
+.edit-hero::after {
+    content: "";
+    position: absolute;
+    inset: auto -3rem -5rem auto;
+    width: 13rem;
+    height: 13rem;
+    border: 1px solid rgba(196,127,22,0.18);
+    border-radius: 999px;
+}
+.edit-hero-title {
+    font-size: clamp(1.45rem, 2vw, 2rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+}
+.edit-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+}
+.soft-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid rgba(120,113,108,0.2);
+    background: rgba(255,255,255,0.72);
+    color: #57534e;
+    border-radius: 999px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.soft-chip.is-active { color: #166534; border-color: rgba(22,101,52,0.18); background: rgba(240,253,244,0.85); }
+.soft-chip.is-archived { color: #7f1d1d; border-color: rgba(127,29,29,0.18); background: rgba(254,242,242,0.85); }
+.section-card {
+    border-radius: 18px !important;
+    box-shadow: 0 12px 26px rgba(28,25,23,0.045) !important;
+}
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+.section-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    background: #1c1917;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+.section-kicker {
+    margin: 0;
+    color: #78716c;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.helper-panel {
+    border: 1px solid #e8e3dc;
+    border-radius: 14px;
+    background: #fbfaf8;
+    padding: 0.85rem 1rem;
+    color: #78716c;
+}
+.variant-workbench {
+    border-radius: 20px !important;
+    background:
+        linear-gradient(#fff, #fff) padding-box,
+        linear-gradient(135deg, rgba(196,127,22,0.28), rgba(28,25,23,0.09)) border-box !important;
+    border: 1px solid transparent !important;
+    box-shadow: 0 18px 44px rgba(28,25,23,0.08) !important;
+}
+.variant-table thead th {
+    background: #fbfaf8;
+}
+.variant-table tbody tr {
+    transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.variant-table tbody tr:hover {
+    transform: translateY(-1px);
+}
+.variant-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+.stock-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.2rem;
+    border-radius: 999px;
+    padding: 0.28rem 0.65rem;
+    background: #f5f1eb;
+    color: #1c1917;
+    font-weight: 700;
+}
+.stock-pill.is-zero { background: #fef2f2; color: #b91c1c; }
+.stock-pill.is-low { background: #fffbeb; color: #b45309; }
+.sync-panel {
+    border: 1px dashed #d7cfc4;
+    border-radius: 16px;
+    background: #fbfaf8;
+    padding: 1rem;
+}
+.sync-row {
+    display: grid;
+    grid-template-columns: minmax(130px, 170px) 1fr auto;
+    gap: 0.6rem;
+    align-items: center;
+}
+@media (max-width: 767px) {
+    .sync-row { grid-template-columns: 1fr; }
+    .edit-hero { padding: 1rem; }
+}
+
 /* Image card grid */
 .img-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
 @media (max-width: 767px) { .img-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -139,24 +284,49 @@
 
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <a href="{% url 'dashboard:product_list' %}" class="text-muted small text-decoration-none">← Products</a>
-        <h1 class="h4 mb-0 fw-semibold mt-1">{{ product.title }}</h1>
+<div class="edit-hero mb-4">
+    <div class="d-flex justify-content-between align-items-start gap-3 position-relative">
+        <div>
+            <a href="{% url 'dashboard:product_list' %}" class="text-muted small text-decoration-none">← Back to products</a>
+            <h1 class="edit-hero-title fw-semibold mt-2 mb-0">{{ product.title }}</h1>
+            <div class="edit-hero-meta">
+                <span class="soft-chip">{{ product.category.name|default:"No category" }}</span>
+                <span class="soft-chip">SKU <code>{{ product.sku }}</code></span>
+                {% if product.status == "ACTIVE" %}
+                <span class="soft-chip is-active">Active storefront listing</span>
+                {% elif product.status == "ARCHIVED" %}
+                <span class="soft-chip is-archived">Archived</span>
+                {% else %}
+                <span class="soft-chip">Draft</span>
+                {% endif %}
+                {% if uses_variant_stock %}
+                <span class="soft-chip">Stock by variant</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap justify-content-end">
+            <button type="submit" form="product-edit-form" name="_action" value="save" class="btn btn-dark btn-sm">Save Changes</button>
+            <a href="{% url 'storefront:product_detail' product.slug %}" class="btn btn-outline-secondary btn-sm">View Storefront</a>
+        </div>
     </div>
-    <code class="text-muted small">{{ product.sku }}</code>
 </div>
 
-<form method="post" enctype="multipart/form-data" novalidate>
+<form id="product-edit-form" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
 
     <div class="row g-4">
 
         <div class="col-lg-8">
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm section-card mb-4">
                 <div class="card-body p-4">
-                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Basic Info</h2>
+                    <div class="section-title">
+                        <span class="section-step">1</span>
+                        <div>
+                            <p class="section-kicker">Listing Basics</p>
+                            <h2 class="h6 fw-semibold text-muted text-uppercase mb-0">Basic Info</h2>
+                        </div>
+                    </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-medium">Title <span class="text-danger">*</span></label>
@@ -191,9 +361,15 @@
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm section-card mb-4">
                 <div class="card-body p-4">
-                    <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Details</h2>
+                    <div class="section-title">
+                        <span class="section-step">2</span>
+                        <div>
+                            <p class="section-kicker">Jewelry Details</p>
+                            <h2 class="h6 fw-semibold text-muted text-uppercase mb-0">Materials, Size, Story</h2>
+                        </div>
+                    </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-medium">Materials</label>
@@ -216,7 +392,7 @@
 
         <div class="col-lg-4">
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm section-card mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Pricing</h2>
                     <div class="mb-3">
@@ -237,14 +413,14 @@
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm section-card mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Inventory</h2>
                     {% if uses_variant_stock %}
-                    <p class="text-muted small mb-0">
+                    <div class="helper-panel small">
                         This product uses variants, so stock is controlled in the
                         <strong>Variants</strong> section below.
-                    </p>
+                    </div>
                     {% else %}
                     <div class="mb-3">
                         <label class="form-label fw-medium">{{ form.quantity.label }}</label>
@@ -259,7 +435,7 @@
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm section-card mb-4">
                 <div class="card-body p-4">
                     <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Organisation</h2>
                     <div class="mb-3">
@@ -315,19 +491,23 @@
 
 
 {# ── Variants ── #}
-<div class="card border-0 shadow-sm mt-5">
+<div class="card border-0 shadow-sm variant-workbench mt-5">
     <div class="card-body p-4">
-        <h2 class="h5 fw-semibold mb-1">Variants</h2>
-        <p class="text-muted small mb-2">Add variants when a product comes in multiple options (e.g. color, size, scent). Each variant has its own SKU, price, and stock.</p>
-        <p class="text-muted small mb-4">
-            Use <strong>Color / folder name</strong> for the Cloudinary folder, like <code>green</code> or <code>red</code>.
-            Use <strong>SKU</strong> for the inventory code, like <code>BRA-DRG-GRN</code>.
-            Stock is controlled per variant here.
-        </p>
+        <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
+            <div>
+                <p class="section-kicker">Sellable Options</p>
+                <h2 class="h4 fw-semibold mb-1">Variants and Stock</h2>
+                <p class="text-muted small mb-0">
+                    Each color or style gets its own SKU, photos, and stock count.
+                    The Cloudinary folder label should match the color/folder name.
+                </p>
+            </div>
+            <button type="button" class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#variantAddModal">Add Variant</button>
+        </div>
 
         {% if variants %}
         <div class="table-responsive mb-4">
-            <table class="table table-sm align-middle">
+            <table class="table table-sm align-middle variant-table">
                 <thead>
                     <tr>
                         <th class="text-muted fw-semibold" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Option</th>
@@ -342,16 +522,22 @@
                     {% for v in variants %}
                     <tr>
                         <td>
+                            <span class="variant-label">
                             {% if v.option_label %}
                             {{ v.option_label }}
                             {% else %}
                             <span class="text-danger small">Missing folder label</span>
                             {% endif %}
                             {% if v.is_default %}<span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">Default</span>{% endif %}
+                            </span>
                         </td>
                         <td><code class="small">{{ v.sku }}</code></td>
                         <td>${{ v.price }}</td>
-                        <td>{{ v.available_stock }}</td>
+                        <td>
+                            <span class="stock-pill {% if v.available_stock == 0 %}is-zero{% elif v.inventory_item and v.available_stock <= v.inventory_item.low_stock_threshold %}is-low{% endif %}">
+                                {{ v.available_stock }}
+                            </span>
+                        </td>
                         <td>
                             {% if v.is_active %}
                             <span class="badge bg-success-subtle text-success" style="font-size:0.7rem;">Active</span>
@@ -384,42 +570,38 @@
         <p class="text-muted fst-italic small mb-4">No variants yet.</p>
         {% endif %}
 
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div>
-                <h3 class="h6 fw-semibold text-muted text-uppercase mb-1">Add Variant</h3>
-                <p class="text-muted small mb-0">Add another color, size, or style for this product.</p>
+        <div class="sync-panel mt-4">
+            <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
+                <div>
+                    <h3 class="h6 fw-semibold text-muted text-uppercase mb-1">Sync Variant Images from Cloudinary</h3>
+                    <p class="text-muted small mb-0">
+                        Looks under <code>{{ product.cloudinary_folder|default:"the product image folder" }}</code>
+                        and syncs folders like <code>green</code>, <code>red</code>, and <code>black</code>.
+                    </p>
+                </div>
+                <form method="post" action="{% url 'dashboard:variant_image_sync_all' pk=product.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-dark btn-sm">Sync All Folders</button>
+                </form>
             </div>
-            <button type="button" class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#variantAddModal">Add Variant</button>
-        </div>
-
-        <hr class="my-4" style="border-color:#e8e3dc;">
-        <h3 class="h6 fw-semibold text-muted text-uppercase mb-2">Sync Variant Images from Cloudinary</h3>
-        <p class="text-muted small mb-3">Import images from a Cloudinary folder and assign them to a specific color/variant. The last folder segment should match the variant color/folder name, not the SKU.</p>
-        <form method="post" action="{% url 'dashboard:variant_image_sync_all' pk=product.pk %}" class="mb-3">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-dark btn-sm">Sync All Variant Folders</button>
-            <span class="text-muted small ms-2">
-                Looks under <code>{{ product.cloudinary_folder|default:"the product image folder" }}</code> and syncs folders like <code>green</code>, <code>red</code>, and <code>black</code>.
-            </span>
-        </form>
-        {% if variants %}
-        {% for v in variants %}
-        <form method="post" action="{% url 'dashboard:variant_image_sync' pk=product.pk variant_id=v.pk %}" class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-            {% csrf_token %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis py-2 px-3" style="min-width:110px; font-size:0.8rem;">
-                {{ v.option_label|default:"Missing label" }}
-            </span>
-            <input type="text" name="folder" class="form-control form-control-sm"
-                   value="{% if product.cloudinary_folder and v.option_label %}{{ product.cloudinary_folder }}/{{ v.option_label }}{% endif %}"
-                   placeholder="Assets/{Category}/{Product folder}/{Color folder}"
-                   style="max-width:460px;">
-            <button type="submit" class="btn btn-outline-dark btn-sm">Sync</button>
-            {% if not v.option_label %}
-            <span class="text-danger small">Click Edit and add an option label like <code>green</code> first.</span>
+            {% if variants %}
+            {% for v in variants %}
+            <form method="post" action="{% url 'dashboard:variant_image_sync' pk=product.pk variant_id=v.pk %}" class="sync-row mb-2">
+                {% csrf_token %}
+                <span class="badge bg-secondary-subtle text-secondary-emphasis py-2 px-3" style="font-size:0.8rem;">
+                    {{ v.option_label|default:"Missing label" }}
+                </span>
+                <input type="text" name="folder" class="form-control form-control-sm"
+                       value="{% if product.cloudinary_folder and v.option_label %}{{ product.cloudinary_folder }}/{{ v.option_label }}{% endif %}"
+                       placeholder="Assets/{Category}/{Product folder}/{Color folder}">
+                <button type="submit" class="btn btn-outline-dark btn-sm">Sync</button>
+                {% if not v.option_label %}
+                <span class="text-danger small">Click Edit and add an option label like <code>green</code> first.</span>
+                {% endif %}
+            </form>
+            {% endfor %}
             {% endif %}
-        </form>
-        {% endfor %}
-        {% endif %}
+        </div>
     </div>
 </div>
 
@@ -812,26 +994,20 @@ function variantSkuSuffix(label) {
 
 function variantSkuBase(sku) {
     var cleaned = (sku || '').trim().toUpperCase();
-    var parts = cleaned.split('-');
-    if (parts.length <= 2) return cleaned;
+    var suffixes = [
+        'ORANGE-GREY', 'ORANGE-GRAY', 'ORANGE-GRY',
+        'PEACOCK-BLUE', 'PEACOCK-BLU',
+        'RED-GREY', 'RED-GRAY', 'RED-GRY',
+        'METALLIC', 'GOLDEN', 'BLACK', 'GREEN',
+        'GREY', 'GRAY', 'BLUE', 'GOLD', 'RED', 'WHITE',
+        'ORG-GRY', 'PCK-BLU', 'GLD', 'GRN', 'GRY', 'BLK', 'BLU', 'MET', 'WHT'
+    ];
 
-    var suffixes = {
-        'BLACK': true, 'BLK': true,
-        'BLUE': true, 'BLU': true,
-        'GOLD': true, 'GOLDEN': true, 'GLD': true,
-        'GREEN': true, 'GRN': true,
-        'GREY': true, 'GRAY': true, 'GRY': true,
-        'METALLIC': true, 'MET': true,
-        'ORANGE-GREY': true, 'ORANGE-GRAY': true, 'ORG-GRY': true,
-        'PEACOCK-BLUE': true, 'PCK-BLU': true,
-        'RED': true,
-        'RED-GREY': true, 'RED-GRAY': true, 'RED-GRY': true,
-        'WHITE': true, 'WHT': true,
-    };
-
-    if (suffixes[parts[parts.length - 1]]) {
-        parts.pop();
-        return parts.join('-');
+    for (var i = 0; i < suffixes.length; i++) {
+        var marker = '-' + suffixes[i];
+        if (cleaned.endsWith(marker) && cleaned.length > marker.length) {
+            return cleaned.slice(0, -marker.length);
+        }
     }
     return cleaned;
 }

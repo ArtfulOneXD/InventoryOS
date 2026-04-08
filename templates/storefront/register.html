@@ -4,158 +4,106 @@
 
 {% block extra_head %}
 <style>
-    .auth-section { padding: 4rem 0 6rem; }
-
-    .auth-card {
-        max-width: 480px;
-        margin: 0 auto;
-        background: #fff;
-        border: 1px solid #e7e5e4;
-        border-radius: 8px;
-        padding: 2.5rem 2rem;
-    }
-
-    .auth-title {
-        font-family: 'Cormorant Garamond', Georgia, serif;
-        font-size: 1.75rem;
-        font-weight: 500;
-        color: #1c1917;
-        margin-bottom: 0.25rem;
-    }
-
-    .auth-subtitle {
-        font-size: 0.85rem;
-        color: #78716c;
-        margin-bottom: 2rem;
-    }
-
-    .sf-label {
-        display: block;
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #78716c;
-        margin-bottom: 0.35rem;
-    }
-
-    .sf-input {
+    .auth-form input[type="text"],
+    .auth-form input[type="email"],
+    .auth-form input[type="password"] {
         width: 100%;
-        border: 1px solid #d6d3d1;
-        border-radius: 4px;
         padding: 0.6rem 0.75rem;
-        font-size: 0.9rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 8px;
+        font-size: 0.875rem;
         color: #1c1917;
-        background: #fafaf9;
-        margin-bottom: 1rem;
+        background: #faf9f7;
+        transition: border-color 0.15s, box-shadow 0.15s;
+        outline: none;
+        font-family: inherit;
         box-sizing: border-box;
     }
-
-    .sf-input:focus {
-        outline: none;
-        border-color: #1c1917;
-        background: #fff;
+    .auth-form input:focus {
+        border-color: #78716c;
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(120,113,108,0.12);
     }
-
-    .sf-field-error {
+    .auth-form ul.errorlist {
+        list-style: none;
+        padding: 0;
+        margin: 0.25rem 0 0.75rem;
         font-size: 0.78rem;
         color: #dc2626;
-        margin-top: -0.75rem;
-        margin-bottom: 0.75rem;
     }
-
-    .sf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-
-    .btn-auth {
-        display: block;
-        width: 100%;
-        background: #1c1917;
-        color: #fff;
-        border: none;
-        padding: 0.75rem;
-        border-radius: 4px;
-        font-size: 0.875rem;
-        font-weight: 500;
-        letter-spacing: 0.03em;
-        cursor: pointer;
-        margin-top: 0.5rem;
-        transition: opacity 0.15s;
-    }
-
-    .btn-auth:hover { opacity: 0.85; }
-
-    .auth-links {
-        text-align: center;
-        margin-top: 1.5rem;
-        font-size: 0.82rem;
-        color: #a8a29e;
-    }
-
-    .auth-links a { color: #78716c; text-decoration: underline; }
-    .auth-links a:hover { color: #1c1917; }
-
-    .auth-guest-note {
-        text-align: center;
-        margin-top: 1.25rem;
-        font-size: 0.78rem;
-        color: #a8a29e;
-    }
-
-    .auth-guest-note a { color: #a8a29e; }
-    .auth-guest-note a:hover { color: #78716c; }
 </style>
 {% endblock %}
 
 {% block content %}
-<section class="auth-section">
-<div class="container">
-<div class="auth-card">
+<section class="py-20 pb-28 px-5">
+    <div class="max-w-md mx-auto">
 
-    <p class="section-label">Join us</p>
-    <h1 class="auth-title">Create Account</h1>
-    <p class="auth-subtitle">Save your details for faster checkout next time.</p>
-
-    <form method="post">
-        {% csrf_token %}
-        {% if prefill_order %}<input type="hidden" name="order" value="{{ prefill_order }}">{% endif %}
-
-        <div class="sf-row">
-            <div>
-                <label class="sf-label" for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
-                {{ form.first_name }}
-                {% if form.first_name.errors %}<p class="sf-field-error">{{ form.first_name.errors|join:" " }}</p>{% endif %}
-            </div>
-            <div>
-                <label class="sf-label" for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
-                {{ form.last_name }}
-                {% if form.last_name.errors %}<p class="sf-field-error">{{ form.last_name.errors|join:" " }}</p>{% endif %}
-            </div>
+        <div class="text-center mb-8 fade-up">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">Join us</p>
+            <h1 class="font-serif text-4xl font-medium text-stone-900 mb-2">Create Account</h1>
+            <p class="text-sm text-stone-500">Save your details for faster checkout next time.</p>
         </div>
 
-        <label class="sf-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
-        {{ form.email }}
-        {% if form.email.errors %}<p class="sf-field-error">{{ form.email.errors|join:" " }}</p>{% endif %}
+        <div class="bg-white border border-cream-300 rounded-2xl p-7 fade-up delay-1">
 
-        <label class="sf-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
-        {{ form.password }}
-        {% if form.password.errors %}<p class="sf-field-error">{{ form.password.errors|join:" " }}</p>{% endif %}
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+                {% if prefill_order %}<input type="hidden" name="order" value="{{ prefill_order }}">{% endif %}
 
-        <label class="sf-label" for="{{ form.confirm_password.id_for_label }}">{{ form.confirm_password.label }}</label>
-        {{ form.confirm_password }}
-        {% if form.confirm_password.errors %}<p class="sf-field-error">{{ form.confirm_password.errors|join:" " }}</p>{% endif %}
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5"
+                               for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+                        {{ form.first_name }}
+                        {{ form.first_name.errors }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5"
+                               for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+                        {{ form.last_name }}
+                        {{ form.last_name.errors }}
+                    </div>
+                </div>
 
-        <button type="submit" class="btn-auth">Create Account</button>
-    </form>
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5"
+                           for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                    {{ form.email }}
+                    {{ form.email.errors }}
+                </div>
 
-    <div class="auth-links">
-        Already have an account? <a href="{% url 'login' %}">Sign in instead</a>
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5"
+                           for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+                    {{ form.password }}
+                    {{ form.password.errors }}
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5"
+                           for="{{ form.confirm_password.id_for_label }}">{{ form.confirm_password.label }}</label>
+                    {{ form.confirm_password }}
+                    {{ form.confirm_password.errors }}
+                </div>
+
+                <button type="submit"
+                        class="w-full flex items-center justify-center px-6 py-3 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.99]">
+                    Create Account
+                </button>
+            </form>
+
+            <div class="text-center mt-5 text-sm text-stone-400">
+                Already have an account?
+                <a href="{% url 'login' %}" class="text-stone-600 underline underline-offset-2 hover:text-stone-900 transition-colors duration-150">Sign in instead</a>
+            </div>
+
+            <p class="text-center mt-3 text-xs text-stone-400">
+                Just buying something?
+                <a href="{% url 'checkout_start' %}" class="underline underline-offset-2 hover:text-stone-600 transition-colors duration-150">No account needed</a>
+            </p>
+
+        </div>
+
     </div>
-
-    <p class="auth-guest-note">
-        Just want to buy something? <a href="{% url 'checkout_start' %}">No account needed — continue as guest</a>
-    </p>
-
-</div>
-</div>
 </section>
 {% endblock %}

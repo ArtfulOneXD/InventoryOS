@@ -2,167 +2,84 @@
 
 {% block title %}Order Confirmed — Lora's Treasures{% endblock %}
 
-{% block extra_head %}
-<style>
-    .success-section { padding: 5rem 0; text-align: center; }
-
-    .check-icon {
-        width: 56px; height: 56px;
-        background: #f0fdf4;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 1.5rem;
-        font-size: 1.5rem;
-    }
-
-    .success-title {
-        font-family: 'Cormorant Garamond', Georgia, serif;
-        font-size: 2.25rem;
-        font-weight: 500;
-        color: #1c1917;
-        margin-bottom: 0.75rem;
-        letter-spacing: -0.3px;
-    }
-
-    .success-sub {
-        font-size: 1rem;
-        color: #78716c;
-        max-width: 440px;
-        margin: 0 auto 2.5rem;
-        line-height: 1.6;
-    }
-
-    .order-card {
-        background: #fff;
-        border: 1px solid #e8e3dc;
-        border-radius: 14px;
-        padding: 2rem;
-        max-width: 520px;
-        margin: 0 auto 2.5rem;
-        text-align: left;
-    }
-
-    .order-number-label {
-        font-size: 0.6875rem;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #a8a29e;
-        margin-bottom: 0.25rem;
-    }
-
-    .order-number {
-        font-size: 1.125rem;
-        font-weight: 700;
-        color: #1c1917;
-        letter-spacing: 0.02em;
-        margin-bottom: 1.5rem;
-    }
-
-    .item-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.9rem;
-        padding: 0.45rem 0;
-        border-bottom: 1px solid #f0ece6;
-    }
-
-    .item-row:last-of-type { border-bottom: none; }
-
-    .item-row-title { color: #1c1917; font-weight: 500; }
-    .item-row-detail { color: #78716c; }
-
-    .total-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 1rem;
-        font-weight: 700;
-        color: #1c1917;
-        padding-top: 1rem;
-        margin-top: 0.5rem;
-        border-top: 1px solid #e8e3dc;
-    }
-</style>
-{% endblock %}
-
 {% block content %}
-<section class="success-section">
-<div class="container">
+<section class="py-20 pb-28 px-5 text-center">
+    <div class="max-w-lg mx-auto">
 
-    <div class="check-icon">✓</div>
-
-    <h1 class="success-title">Thank you!</h1>
-    <p class="success-sub">
-        Your order has been placed. We'll send a confirmation to your email once payment is verified.
-    </p>
-
-    {% if order %}
-    <div class="order-card">
-        <p class="order-number-label">Order Number</p>
-        <p class="order-number">{{ order.order_number }}</p>
-
-        {% for item in order.items.all %}
-        <div class="item-row">
-            <span class="item-row-title">{{ item.title_snapshot }}</span>
-            <span class="item-row-detail">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+        {# Check mark #}
+        <div class="w-14 h-14 rounded-full bg-green-50 border border-green-100 flex items-center justify-center mx-auto mb-6 fade-up text-green-600 text-xl">
+            ✓
         </div>
-        {% endfor %}
 
-        <div class="total-row">
-            <span>Total</span>
-            <span>${{ order.subtotal }}</span>
-        </div>
-    </div>
-    {% endif %}
-
-    <a href="{% url 'storefront:shop' %}" class="btn-outline-dark-soft">Continue Shopping</a>
-
-    {% if show_register_prompt %}
-    <div id="register-prompt" style="
-        max-width:480px;
-        margin:2.5rem auto 0;
-        background:#fafaf9;
-        border:1px solid #e7e5e4;
-        border-radius:8px;
-        padding:1.75rem 2rem;
-        text-align:left;
-    ">
-        <p style="font-size:0.6875rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#a8a29e;margin-bottom:0.4rem;">Optional</p>
-        <p style="font-family:'Cormorant Garamond',Georgia,serif;font-size:1.25rem;font-weight:600;color:#1c1917;margin-bottom:0.35rem;">Save your details for next time</p>
-        <p style="font-size:0.85rem;color:#78716c;margin-bottom:1.25rem;line-height:1.5;">
-            Create a free account to track this order and check out faster in future.
+        <h1 class="font-serif text-4xl font-medium text-stone-900 mb-3 fade-up delay-1">Thank you!</h1>
+        <p class="text-sm text-stone-500 leading-relaxed max-w-sm mx-auto mb-10 fade-up delay-2">
+            Your order has been placed. We'll send a confirmation once payment is verified.
         </p>
-        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-            {% if order %}
-            <a href="{% url 'register' %}?email={{ order.customer_email|urlencode }}&order={{ order.order_number }}"
-               style="background:#1c1917;color:#fff;padding:0.6rem 1.25rem;border-radius:4px;font-size:0.85rem;font-weight:500;text-decoration:none;">
-                Create Account &rarr;
-            </a>
-            {% else %}
-            <a href="{% url 'register' %}"
-               style="background:#1c1917;color:#fff;padding:0.6rem 1.25rem;border-radius:4px;font-size:0.85rem;font-weight:500;text-decoration:none;">
-                Create Account &rarr;
-            </a>
-            {% endif %}
-            <button onclick="dismissPrompt()" style="background:none;border:none;padding:0;font-size:0.85rem;color:#a8a29e;cursor:pointer;text-decoration:underline;">
-                No thanks
-            </button>
+
+        {% if order %}
+        <div class="bg-white border border-cream-300 rounded-2xl p-6 text-left mb-8 fade-up delay-3">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Order Number</p>
+            <p class="text-lg font-bold text-stone-900 tracking-wide mb-5">{{ order.order_number }}</p>
+
+            <div class="space-y-0">
+                {% for item in order.items.all %}
+                <div class="flex justify-between items-center py-2.5 border-b border-cream-200 last:border-0">
+                    <span class="text-sm font-medium text-stone-800">{{ item.title_snapshot }}</span>
+                    <span class="text-sm text-stone-500 tabular-nums">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
+                <span class="text-sm font-semibold text-stone-900">Total</span>
+                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.subtotal }}</span>
+            </div>
         </div>
+        {% endif %}
+
+        <a href="{% url 'storefront:shop' %}"
+           class="inline-flex items-center px-6 py-2.5 border border-cream-300 text-stone-700 text-sm font-medium rounded-lg hover:border-stone-300 hover:bg-cream-100 transition-all duration-200 fade-up delay-4">
+            Continue Shopping
+        </a>
+
+        {# Register prompt #}
+        {% if show_register_prompt %}
+        <div id="register-prompt" class="mt-10 bg-white border border-cream-300 rounded-2xl p-6 text-left fade-up delay-4">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Optional</p>
+            <p class="font-serif text-xl font-medium text-stone-900 mb-2">Save your details for next time</p>
+            <p class="text-sm text-stone-500 leading-relaxed mb-5">
+                Create a free account to track this order and check out faster in future.
+            </p>
+            <div class="flex items-center gap-3 flex-wrap">
+                {% if order %}
+                <a href="{% url 'register' %}?email={{ order.customer_email|urlencode }}&order={{ order.order_number }}"
+                   class="inline-flex items-center px-5 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                    Create Account →
+                </a>
+                {% else %}
+                <a href="{% url 'register' %}"
+                   class="inline-flex items-center px-5 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                    Create Account →
+                </a>
+                {% endif %}
+                <button onclick="dismissPrompt()"
+                        class="text-sm text-stone-400 hover:text-stone-600 underline underline-offset-2 transition-colors duration-150 bg-transparent border-none cursor-pointer p-0">
+                    No thanks
+                </button>
+            </div>
+        </div>
+
+        <script>
+        function dismissPrompt() {
+            document.getElementById('register-prompt').style.display = 'none';
+            fetch('{% url "dismiss_register_prompt" %}', {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}'},
+            });
+        }
+        </script>
+        {% endif %}
+
     </div>
-
-    <script>
-    function dismissPrompt() {
-        document.getElementById('register-prompt').style.display = 'none';
-        fetch('{% url "dismiss_register_prompt" %}', {
-            method: 'POST',
-            headers: {'X-CSRFToken': '{{ csrf_token }}'},
-        });
-    }
-    </script>
-    {% endif %}
-
-</div>
 </section>
 {% endblock %}
