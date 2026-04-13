@@ -1,116 +1,159 @@
-"""
-Square webhook receiver.
+"""Webhook and AJAX endpoints for Stripe and PayPal checkout flows."""
 
-Square sends a POST to /api/square/webhook/ for every event.
-We handle payment.completed to:
-  1. Validate the HMAC-SHA256 signature.
-  2. Look up the internal Order by square_order_id.
-  3. Idempotently mark the order paid.
-  4. Reduce inventory via the existing service layer.
-  5. Send a confirmation email stub.
-
-Signature algorithm (Square docs):
-  HMAC-SHA256( notification_url + raw_body, key )
-  Base64-encode the digest, compare to x-square-hmacsha256-signature header.
-"""
-
-import base64
-import hashlib
-import hmac
 import json
 import logging
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
-from inventory.services import reduce_stock_for_order
 from orders.models import Order, OrderStatus
-from payments.services import send_order_confirmation_email
+from payments.services import create_paypal_order, capture_paypal_order, mark_order_paid
 
 logger = logging.getLogger(__name__)
 
+ORDER_SESSION_KEY = "pending_order_id"
 
-def _verify_signature(body: bytes, signature: str, key: str, url: str) -> bool:
-    """Return True if the Square HMAC-SHA256 signature is valid."""
-    msg = (url + body.decode("utf-8")).encode("utf-8")
-    expected = base64.b64encode(
-        hmac.new(key.encode("utf-8"), msg, hashlib.sha256).digest()
-    ).decode()
-    return hmac.compare_digest(expected, signature)
+
+def _json_error(detail: str, status: int = 400) -> JsonResponse:
+    return JsonResponse({"detail": detail}, status=status)
+
+
+def _load_json(request):
+    try:
+        return json.loads(request.body.decode("utf-8") or "{}")
+    except json.JSONDecodeError:
+        return None
+
+
+def _get_session_order(request, provider: str) -> Order | None:
+    order_pk = request.session.get(ORDER_SESSION_KEY)
+    if not order_pk:
+        return None
+
+    try:
+        order = Order.objects.prefetch_related("items").get(pk=order_pk)
+    except Order.DoesNotExist:
+        return None
+
+    if order.payment_provider != provider:
+        return None
+    return order
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class SquareWebhookView(View):
+class StripeWebhookView(View):
     def post(self, request):
-        body = request.body  # must read before any parsing
+        webhook_secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", "")
+        if not webhook_secret:
+            logger.warning("Stripe webhook called without STRIPE_WEBHOOK_SECRET configured.")
+            return HttpResponse(status=503)
 
-        skip_sig = getattr(settings, "SQUARE_WEBHOOK_SKIP_SIGNATURE", "false").lower() == "true"
-
-        if not skip_sig:
-            signature = request.headers.get("x-square-hmacsha256-signature", "")
-            key = settings.SQUARE_WEBHOOK_SIGNATURE_KEY
-            url = settings.SQUARE_WEBHOOK_NOTIFICATION_URL
-            if not _verify_signature(body, signature, key, url):
-                logger.warning("Square webhook: invalid signature rejected.")
-                return HttpResponse(status=403)
+        import stripe
 
         try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            logger.error("Square webhook: non-JSON body received.")
+            event = stripe.Webhook.construct_event(
+                payload=request.body,
+                sig_header=request.headers.get("Stripe-Signature", ""),
+                secret=webhook_secret,
+            )
+        except ValueError:
+            logger.warning("Stripe webhook rejected invalid JSON payload.")
+            return HttpResponse(status=400)
+        except stripe.error.SignatureVerificationError:
+            logger.warning("Stripe webhook rejected invalid signature.")
             return HttpResponse(status=400)
 
-        event_type = payload.get("type", "")
-        if event_type != "payment.completed":
-            # Acknowledge events we don't handle so Square doesn't retry.
+        if event["type"] not in {
+            "checkout.session.completed",
+            "checkout.session.async_payment_succeeded",
+        }:
             return HttpResponse(status=200)
 
         try:
-            payment = payload["data"]["object"]["payment"]
-            square_payment_id = payment["id"]
-            square_order_id = payment.get("order_id", "")
+            session = event["data"]["object"]
+            order_number = (
+                session.get("metadata", {}).get("order_number")
+                or session.get("client_reference_id", "")
+            )
+            provider_order_id = session.get("id", "")
+            provider_payment_id = session.get("payment_intent", "")
         except (KeyError, TypeError):
-            logger.error("Square webhook: unexpected payload structure for payment.completed.")
+            logger.error("Stripe webhook: unexpected payload structure.")
             return HttpResponse(status=400)
 
-        # Look up the internal Order.
         try:
-            order = Order.objects.get(square_order_id=square_order_id)
+            order = Order.objects.get(order_number=order_number, payment_provider="stripe")
         except Order.DoesNotExist:
             logger.error(
-                "Square webhook: no Order found for square_order_id=%s.", square_order_id
+                "Stripe webhook: no Order found for order_number=%s.",
+                order_number,
             )
-            return HttpResponse(status=200)  # 200 to stop Square retrying
-
-        # Idempotency — do nothing if already paid.
-        if order.status == OrderStatus.PAID:
-            logger.info("Square webhook: order %s already marked paid, skipping.", order.order_number)
             return HttpResponse(status=200)
 
-        # Mark paid.
-        order.status = OrderStatus.PAID
-        order.square_payment_id = square_payment_id
-        order.save(update_fields=["status", "square_payment_id", "updated_at"])
-        logger.info("Square webhook: order %s marked PAID.", order.order_number)
-
-        # Reduce inventory — errors are logged but never crash the webhook.
-        errors = reduce_stock_for_order(order)
-        if errors:
-            logger.error(
-                "Square webhook: stock reduction errors for order %s: %s",
-                order.order_number,
-                errors,
-            )
-
-        # Confirmation email stub.
-        try:
-            send_order_confirmation_email(order)
-        except Exception:
-            logger.exception(
-                "Square webhook: email stub raised for order %s.", order.order_number
-            )
-
+        mark_order_paid(
+            order,
+            provider_order_id=provider_order_id,
+            provider_payment_id=provider_payment_id,
+        )
+        logger.info("Stripe webhook: order %s finalized.", order.order_number)
         return HttpResponse(status=200)
+
+
+class PayPalCreateOrderView(View):
+    def post(self, request):
+        order = _get_session_order(request, provider="paypal")
+        if order is None:
+            return _json_error("No pending PayPal order found in this session.", status=404)
+        if order.status == OrderStatus.PAID and order.square_order_id:
+            return JsonResponse({"id": order.square_order_id})
+
+        payload = _load_json(request)
+        if payload is None:
+            return _json_error("Request body must be valid JSON.")
+        requested_order_number = payload.get("order_number", "")
+        if requested_order_number and requested_order_number != order.order_number:
+            return _json_error("Order mismatch for PayPal checkout.", status=409)
+
+        try:
+            paypal_order_id = create_paypal_order(order)
+        except Exception as exc:
+            logger.exception("PayPal order creation failed for %s.", order.order_number)
+            return _json_error(str(exc), status=502)
+
+        return JsonResponse({"id": paypal_order_id})
+
+
+class PayPalCaptureOrderView(View):
+    def post(self, request):
+        order = _get_session_order(request, provider="paypal")
+        if order is None:
+            return _json_error("No pending PayPal order found in this session.", status=404)
+
+        payload = _load_json(request)
+        if payload is None:
+            return _json_error("Request body must be valid JSON.")
+
+        requested_order_number = payload.get("order_number", "")
+        if requested_order_number and requested_order_number != order.order_number:
+            return _json_error("Order mismatch for PayPal capture.", status=409)
+
+        paypal_order_id = payload.get("paypal_order_id") or payload.get("orderID")
+        if not paypal_order_id:
+            return _json_error("Missing PayPal order ID.")
+
+        try:
+            capture_id = capture_paypal_order(order, paypal_order_id)
+        except Exception as exc:
+            logger.exception("PayPal capture failed for %s.", order.order_number)
+            return _json_error(str(exc), status=502)
+
+        return JsonResponse(
+            {
+                "capture_id": capture_id,
+                "redirect_url": reverse("checkout_success"),
+            }
+        )

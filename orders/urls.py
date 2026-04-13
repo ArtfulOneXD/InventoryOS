@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("checkout/", views.CheckoutView.as_view(), name="checkout"),
+    path("checkout/paypal/", views.PayPalCheckoutView.as_view(), name="paypal_checkout"),
     path("checkout/success/", views.CheckoutSuccessView.as_view(), name="checkout_success"),
     path("checkout/cancel/", views.CheckoutCancelView.as_view(), name="checkout_cancel"),
     path(

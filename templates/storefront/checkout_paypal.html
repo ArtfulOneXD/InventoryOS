@@ -1,0 +1,190 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}PayPal Checkout — Lora's Treasures{% endblock %}
+
+{% block extra_head %}
+<style>
+    .paypal-section { padding: 3rem 0 5rem; }
+
+    .paypal-title {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 2rem;
+        font-weight: 500;
+        color: #1c1917;
+        margin-bottom: 0.75rem;
+    }
+
+    .paypal-subtitle {
+        font-size: 0.95rem;
+        color: #78716c;
+        margin-bottom: 2rem;
+        max-width: 560px;
+    }
+
+    .paypal-card {
+        background: #fff;
+        border: 1px solid #e8e3dc;
+        border-radius: 14px;
+        padding: 1.5rem;
+        height: 100%;
+    }
+
+    .paypal-summary-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 0.55rem 0;
+        border-bottom: 1px solid #f0ece6;
+        font-size: 0.92rem;
+    }
+
+    .paypal-summary-row:last-of-type { border-bottom: none; }
+
+    .paypal-summary-title {
+        color: #1c1917;
+        font-weight: 500;
+        margin-right: 0.75rem;
+    }
+
+    .paypal-summary-detail {
+        color: #78716c;
+        white-space: nowrap;
+    }
+
+    .paypal-total {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 700;
+        color: #1c1917;
+        border-top: 1px solid #e8e3dc;
+        margin-top: 0.75rem;
+        padding-top: 1rem;
+    }
+
+    .paypal-error {
+        display: none;
+        margin-top: 1rem;
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+        font-size: 0.875rem;
+    }
+</style>
+<script src="https://www.paypal.com/sdk/js?client-id={{ paypal_client_id|urlencode }}&currency=USD&intent=capture"></script>
+{% endblock %}
+
+{% block content %}
+<section class="paypal-section">
+<div class="container">
+    <h1 class="paypal-title">Finish with PayPal</h1>
+    <p class="paypal-subtitle">
+        Your order <strong>{{ order.order_number }}</strong> is ready. Approve the payment in the PayPal popup to finish checkout.
+    </p>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="paypal-card">
+                <p class="section-label">Payment</p>
+                <div id="paypal-button-container"></div>
+                <div id="paypal-error" class="paypal-error"></div>
+
+                <div style="margin-top:1.5rem;">
+                    <a href="{% url 'checkout_cancel' %}" class="btn-outline-dark-soft">Cancel checkout</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="paypal-card">
+                <p class="section-label">Order Summary</p>
+                {% for item in order.items.all %}
+                <div class="paypal-summary-row">
+                    <span class="paypal-summary-title">{{ item.title_snapshot }}</span>
+                    <span class="paypal-summary-detail">× {{ item.quantity }} &nbsp; ${{ item.line_total }}</span>
+                </div>
+                {% endfor %}
+
+                <div class="paypal-total">
+                    <span>Total</span>
+                    <span>${{ order.subtotal }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</section>
+
+<script>
+function getCookie(name) {
+    const cookies = document.cookie ? document.cookie.split(';') : [];
+    for (const cookie of cookies) {
+        const trimmed = cookie.trim();
+        if (trimmed.startsWith(name + '=')) {
+            return decodeURIComponent(trimmed.substring(name.length + 1));
+        }
+    }
+    return '';
+}
+
+const csrfToken = getCookie('csrftoken');
+const errorBox = document.getElementById('paypal-error');
+
+function showError(message) {
+    errorBox.textContent = message;
+    errorBox.style.display = 'block';
+}
+
+paypal.Buttons({
+    async createOrder() {
+        errorBox.style.display = 'none';
+        const response = await fetch("{% url 'paypal_create_order' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken
+            },
+            body: JSON.stringify({
+                order_number: "{{ order.order_number }}"
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "PayPal order creation failed.");
+        }
+        return data.id;
+    },
+
+    async onApprove(data) {
+        const response = await fetch("{% url 'paypal_capture_order' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken
+            },
+            body: JSON.stringify({
+                order_number: "{{ order.order_number }}",
+                paypal_order_id: data.orderID
+            })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.detail || "PayPal capture failed.");
+        }
+
+        window.location.href = result.redirect_url;
+    },
+
+    onCancel() {
+        window.location.href = "{% url 'checkout_cancel' %}";
+    },
+
+    onError(err) {
+        showError(err.message || "PayPal could not complete the payment.");
+    }
+}).render('#paypal-button-container');
+</script>
+{% endblock %}

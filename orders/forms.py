@@ -2,6 +2,11 @@ from django import forms
 
 
 class CheckoutForm(forms.Form):
+    DEFAULT_PAYMENT_CHOICES = (
+        ("stripe", "Credit / Debit Card"),
+        ("paypal", "PayPal"),
+    )
+
     first_name = forms.CharField(max_length=100, label="First Name")
     last_name = forms.CharField(max_length=100, label="Last Name")
     email = forms.EmailField(label="Email Address")
@@ -19,10 +24,21 @@ class CheckoutForm(forms.Form):
         required=False,
         label="Order Notes (optional)",
     )
+    payment_provider = forms.ChoiceField(
+        choices=DEFAULT_PAYMENT_CHOICES,
+        initial="stripe",
+        label="Payment Method",
+        widget=forms.RadioSelect,
+    )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, payment_choices=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if payment_choices:
+            self.fields["payment_provider"].choices = payment_choices
+
         css = "form-control"
-        for field in self.fields.values():
+        for name, field in self.fields.items():
+            if name == "payment_provider":
+                continue
             field.widget.attrs.setdefault("class", css)
         self.fields["notes"].widget.attrs["class"] = css

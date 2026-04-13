@@ -1,11 +1,20 @@
 import logging
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
 
 from catalog.models import Product, ProductStatus
+from payments.services import (
+    PAYMENT_PROVIDER_CHOICES,
+    create_stripe_checkout,
+    is_paypal_enabled,
+    is_payment_provider_enabled,
+    is_stripe_enabled,
+)
 from storefront.cart import get_cart, save_cart
 
 from .forms import CheckoutForm
@@ -18,6 +27,22 @@ ORDER_SESSION_KEY = "pending_order_id"
 
 class CheckoutView(View):
     template_name = "storefront/checkout.html"
+
+    def _checkout_context(self, form, items, subtotal):
+        return {
+            "form": form,
+            "items": items,
+            "subtotal": subtotal,
+            "stripe_enabled": is_stripe_enabled(),
+            "paypal_enabled": is_paypal_enabled(),
+        }
+
+    def _initial_payment_provider(self) -> str:
+        if is_stripe_enabled():
+            return "stripe"
+        if is_paypal_enabled():
+            return "paypal"
+        return "stripe"
 
     def _build_cart_items(self, request):
         """
@@ -56,12 +81,11 @@ class CheckoutView(View):
             messages.warning(request, "Your cart is empty.")
             return redirect("storefront:cart")
 
-        form = CheckoutForm()
-        return render(request, self.template_name, {
-            "form": form,
-            "items": items,
-            "subtotal": subtotal,
-        })
+        form = CheckoutForm(
+            initial={"payment_provider": self._initial_payment_provider()},
+            payment_choices=PAYMENT_PROVIDER_CHOICES,
+        )
+        return render(request, self.template_name, self._checkout_context(form, items, subtotal))
 
     def post(self, request):
         items, subtotal = self._build_cart_items(request)
@@ -69,19 +93,29 @@ class CheckoutView(View):
             messages.warning(request, "Your cart is empty.")
             return redirect("storefront:cart")
 
-        form = CheckoutForm(request.POST)
+        form = CheckoutForm(request.POST, payment_choices=PAYMENT_PROVIDER_CHOICES)
         if not form.is_valid():
-            return render(request, self.template_name, {
-                "form": form,
-                "items": items,
-                "subtotal": subtotal,
-            })
+            return render(request, self.template_name, self._checkout_context(form, items, subtotal))
 
         d = form.cleaned_data
+        payment_provider = d["payment_provider"]
+
+        if not is_payment_provider_enabled(payment_provider):
+            provider_label = dict(PAYMENT_PROVIDER_CHOICES).get(payment_provider, payment_provider.title())
+            form.add_error(
+                "payment_provider",
+                f"{provider_label} is not configured in this environment yet.",
+            )
+            messages.error(
+                request,
+                "That payment method is not configured yet. Add sandbox keys, then try again.",
+            )
+            return render(request, self.template_name, self._checkout_context(form, items, subtotal))
 
         # Create Order (status: pending_payment)
         order = Order.objects.create(
             status=OrderStatus.PENDING_PAYMENT,
+            payment_provider=payment_provider,
             customer_first_name=d["first_name"],
             customer_last_name=d["last_name"],
             customer_email=d["email"],
@@ -112,24 +146,57 @@ class CheckoutView(View):
         # Store order id in session so success/cancel pages can retrieve it.
         request.session[ORDER_SESSION_KEY] = order.pk
 
-        # Hand off to Square.
         try:
-            from payments.services import create_square_checkout
-            checkout_url = create_square_checkout(order)
-            return redirect(checkout_url)
+            if payment_provider == "stripe":
+                checkout_url = create_stripe_checkout(
+                    order=order,
+                    success_url=request.build_absolute_uri(reverse("checkout_success")),
+                    cancel_url=request.build_absolute_uri(reverse("checkout_cancel")),
+                )
+                return redirect(checkout_url)
+
+            return redirect("paypal_checkout")
         except Exception:
-            logger.exception("Failed to create Square checkout for order %s.", order.order_number)
+            logger.exception(
+                "Failed to initialize %s checkout for order %s.",
+                payment_provider,
+                order.order_number,
+            )
             messages.error(
                 request,
                 "We couldn't connect to our payment provider. Please try again or contact us.",
             )
             order.status = OrderStatus.FAILED
             order.save(update_fields=["status", "updated_at"])
-            return render(request, self.template_name, {
-                "form": form,
-                "items": items,
-                "subtotal": subtotal,
-            })
+            return render(request, self.template_name, self._checkout_context(form, items, subtotal))
+
+
+class PayPalCheckoutView(View):
+    template_name = "storefront/checkout_paypal.html"
+
+    def get(self, request):
+        order_pk = request.session.get(ORDER_SESSION_KEY)
+        if not order_pk:
+            messages.warning(request, "Start checkout again to continue with PayPal.")
+            return redirect("checkout")
+
+        order = get_object_or_404(Order.objects.prefetch_related("items"), pk=order_pk)
+        if order.payment_provider != "paypal":
+            return redirect("checkout")
+        if order.status == OrderStatus.PAID:
+            return redirect("order_confirmation", order_number=order.order_number)
+        if not is_paypal_enabled():
+            messages.error(request, "PayPal is not configured in this environment yet.")
+            return redirect("checkout")
+
+        return render(
+            request,
+            self.template_name,
+            {
+                "order": order,
+                "paypal_client_id": settings.PAYPAL_CLIENT_ID,
+            },
+        )
 
 
 class CheckoutSuccessView(View):
@@ -143,6 +210,13 @@ class CheckoutSuccessView(View):
                 order = Order.objects.prefetch_related("items").get(pk=order_pk)
             except Order.DoesNotExist:
                 pass
+        if order is None:
+            session_id = request.GET.get("session_id", "").strip()
+            if session_id:
+                try:
+                    order = Order.objects.prefetch_related("items").get(square_order_id=session_id)
+                except Order.DoesNotExist:
+                    pass
 
         # Clear the cart regardless.
         save_cart(request, {})
