@@ -37,6 +37,48 @@
         font-size: 0.78rem;
         color: #dc2626;
     }
+
+    .payment-option {
+        display: block;
+        border: 1px solid #e8e3dc;
+        border-radius: 1rem;
+        padding: 1rem 1rem 0.95rem;
+        background: #fff;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+        cursor: pointer;
+    }
+
+    .payment-option:hover {
+        border-color: #d4cdc6;
+        box-shadow: 0 8px 24px rgba(28, 25, 23, 0.06);
+        transform: translateY(-1px);
+    }
+
+    .payment-option input[type="radio"] {
+        margin-top: 0.2rem;
+        accent-color: #1c1917;
+    }
+
+    .payment-option-title {
+        display: block;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #1c1917;
+    }
+
+    .payment-option-note {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.82rem;
+        color: #78716c;
+        line-height: 1.55;
+    }
+
+    .provider-warning {
+        display: inline-block;
+        margin-top: 0.3rem;
+        color: #b45309;
+    }
 </style>
 {% endblock %}
 
@@ -126,12 +168,48 @@
                     {{ form.notes }}
                 </div>
 
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Payment Method</p>
+                {% if not stripe_enabled and not paypal_enabled %}
+                <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                    Stripe and PayPal are not configured in this local environment yet. Add sandbox keys to finish checkout.
+                </div>
+                {% endif %}
+
+                <div class="space-y-3 mb-8">
+                    {{ form.payment_provider.errors }}
+                    {% for choice in form.payment_provider %}
+                        {% with provider=choice.data.value %}
+                        <label class="payment-option">
+                            <span class="flex items-start gap-3">
+                                {{ choice.tag }}
+                                <span>
+                                    <span class="payment-option-title">{{ choice.choice_label }}</span>
+                                    <span class="payment-option-note">
+                                        {% if provider == "stripe" %}
+                                            Redirects to Stripe Checkout for secure card payment.
+                                            {% if not stripe_enabled %}
+                                            <span class="provider-warning">Sandbox keys not configured yet.</span>
+                                            {% endif %}
+                                        {% elif provider == "paypal" %}
+                                            Continues to a PayPal approval step before final confirmation.
+                                            {% if not paypal_enabled %}
+                                            <span class="provider-warning">Sandbox keys not configured yet.</span>
+                                            {% endif %}
+                                        {% endif %}
+                                    </span>
+                                </span>
+                            </span>
+                        </label>
+                        {% endwith %}
+                    {% endfor %}
+                </div>
+
                 <button type="submit"
                         class="w-full flex items-center justify-center px-6 py-3.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.99]">
                     Continue to Payment →
                 </button>
                 <p class="text-center text-xs text-stone-400 mt-3">
-                    You'll be redirected to Square to complete payment securely.
+                    Stripe redirects directly. PayPal continues on the next step.
                 </p>
             </form>
 

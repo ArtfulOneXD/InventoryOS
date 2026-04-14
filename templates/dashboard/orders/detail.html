@@ -74,12 +74,12 @@
                 <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Payment References</h2>
                 <dl class="row mb-0" style="font-size:0.875rem;">
                     <dt class="col-sm-4 text-muted fw-normal">Provider</dt>
-                    <dd class="col-sm-8">{{ order.payment_provider }}</dd>
+                    <dd class="col-sm-8">{{ order.payment_provider|title }}</dd>
 
-                    <dt class="col-sm-4 text-muted fw-normal">Square Order ID</dt>
+                    <dt class="col-sm-4 text-muted fw-normal">Provider Order ID</dt>
                     <dd class="col-sm-8"><code>{{ order.square_order_id|default:"—" }}</code></dd>
 
-                    <dt class="col-sm-4 text-muted fw-normal">Square Payment ID</dt>
+                    <dt class="col-sm-4 text-muted fw-normal">Provider Payment ID</dt>
                     <dd class="col-sm-8"><code>{{ order.square_payment_id|default:"—" }}</code></dd>
                 </dl>
             </div>

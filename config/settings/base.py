@@ -96,15 +96,17 @@ STORAGES = {
     },
 }
 
-# ── Square ───────────────────────────────────────────────────────────────────
-SQUARE_ENVIRONMENT = env("SQUARE_ENVIRONMENT", default="sandbox")
-SQUARE_APPLICATION_ID = env("SQUARE_APPLICATION_ID", default="")
-SQUARE_ACCESS_TOKEN = env("SQUARE_ACCESS_TOKEN", default="")
-SQUARE_LOCATION_ID = env("SQUARE_LOCATION_ID", default="")
-SQUARE_WEBHOOK_SIGNATURE_KEY = env("SQUARE_WEBHOOK_SIGNATURE_KEY", default="")
-SQUARE_WEBHOOK_NOTIFICATION_URL = env("SQUARE_WEBHOOK_NOTIFICATION_URL", default="")
-SQUARE_WEBHOOK_SKIP_SIGNATURE = env("SQUARE_WEBHOOK_SKIP_SIGNATURE", default="false")
-SQUARE_REDIRECT_URL = env("SQUARE_REDIRECT_URL", default="http://localhost:8000/checkout/success/")
+# ── Payments ─────────────────────────────────────────────────────────────────
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+
+PAYPAL_CLIENT_ID = env("PAYPAL_CLIENT_ID", default="")
+PAYPAL_CLIENT_SECRET = env("PAYPAL_CLIENT_SECRET", default="")
+PAYPAL_BASE_URL = env(
+    "PAYPAL_BASE_URL",
+    default="https://api-m.sandbox.paypal.com",
+)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "users.CustomUser"
