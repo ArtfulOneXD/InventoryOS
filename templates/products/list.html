@@ -118,7 +118,7 @@
 </form>
 
 {# Result count #}
-<p class="text-muted small mb-2">{{ products|length }} product{{ products|length|pluralize }} found</p>
+<p class="text-muted small mb-2">{{ total_products }} product{{ total_products|pluralize }} found</p>
 
 {# Product table #}
 <div class="card border-0 shadow-sm product-table-card">
@@ -204,5 +204,49 @@
         </table>
     </div>
 </div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center gap-3 mt-3" aria-label="Products pagination">
+    <p class="text-muted small mb-0">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+    </p>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if page_obj.has_previous %}
+        <a
+            class="btn btn-sm btn-outline-secondary"
+            href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_obj.previous_page_number }}"
+        >
+            Previous
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled">Previous</span>
+        {% endif %}
+
+        {% for page_num in page_obj.paginator.page_range %}
+            {% if page_num == page_obj.number %}
+            <span class="btn btn-sm btn-dark disabled">{{ page_num }}</span>
+            {% elif page_num >= page_obj.number|add:"-2" and page_num <= page_obj.number|add:"2" %}
+            <a
+                class="btn btn-sm btn-outline-secondary"
+                href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_num }}"
+            >
+                {{ page_num }}
+            </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <a
+            class="btn btn-sm btn-outline-secondary"
+            href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_obj.next_page_number }}"
+        >
+            Next
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled">Next</span>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}
 
 {% endblock %}

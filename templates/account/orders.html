@@ -46,6 +46,7 @@
             <a href="{% url 'account_orders' %}" class="acct-sidebar-link active">Orders</a>
             <a href="{% url 'account_profile' %}" class="acct-sidebar-link">Profile</a>
             <a href="{% url 'account_address' %}" class="acct-sidebar-link">Address</a>
+            <a href="{% url 'storefront:wishlist' %}" class="acct-sidebar-link">Wishlist</a>
         </nav>
 
         <div>
@@ -71,13 +72,22 @@
                         </td>
                         <td style="color:#78716c;">{{ order.created_at|date:"N j, Y" }}</td>
                         <td style="color:#78716c;">{{ order.items.count }}</td>
-                        <td style="font-weight:600;">${{ order.subtotal }}</td>
+                        <td style="font-weight:600;">${{ order.total }}</td>
                         <td>{% include "account/_status_badge.html" with status=order.status %}</td>
                         <td>
-                            <a href="{% url 'account_order_detail' order.order_number %}"
-                               style="font-size:0.8rem;color:#78716c;text-decoration:underline;">
-                                View Details
-                            </a>
+                            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                                <a href="{% url 'account_order_detail' order.order_number %}"
+                                   style="font-size:0.8rem;color:#78716c;text-decoration:underline;">
+                                    View Details
+                                </a>
+                                <form method="post" action="{% url 'account_order_reorder' order.order_number %}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            style="font-size:0.8rem;color:#78716c;text-decoration:underline;background:none;border:none;padding:0;cursor:pointer;">
+                                        Reorder
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

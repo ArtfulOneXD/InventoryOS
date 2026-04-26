@@ -1,0 +1,7 @@
+{% if product.review_count_display %}
+<p class="flex items-center gap-1.5 text-[12px] text-stone-500">
+    <span class="text-amber-500">★</span>
+    <span>{{ product.average_rating_display|floatformat:1 }}</span>
+    <span>({{ product.review_count_display }} review{{ product.review_count_display|pluralize }})</span>
+</p>
+{% endif %}

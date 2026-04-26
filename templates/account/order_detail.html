@@ -59,6 +59,7 @@
             <a href="{% url 'account_orders' %}" class="acct-sidebar-link active">Orders</a>
             <a href="{% url 'account_profile' %}" class="acct-sidebar-link">Profile</a>
             <a href="{% url 'account_address' %}" class="acct-sidebar-link">Address</a>
+            <a href="{% url 'storefront:wishlist' %}" class="acct-sidebar-link">Wishlist</a>
         </nav>
 
         <div>
@@ -72,6 +73,13 @@
                 </h1>
                 {% include "account/_status_badge.html" with status=order.status %}
                 <span style="font-size:0.82rem;color:#a8a29e;">{{ order.created_at|date:"N j, Y" }}</span>
+                <form method="post" action="{% url 'account_order_reorder' order.order_number %}" style="margin-left:auto;">
+                    {% csrf_token %}
+                    <button type="submit"
+                            style="padding:0.55rem 0.9rem;border:1px solid #d6d3d1;border-radius:999px;font-size:0.8rem;font-weight:600;color:#44403c;background:#fff;cursor:pointer;">
+                        Reorder Items
+                    </button>
+                </form>
             </div>
 
             {# Items #}
@@ -96,9 +104,31 @@
                 </div>
                 {% endfor %}
 
-                <div style="display:flex;justify-content:space-between;font-weight:700;color:#1c1917;padding-top:1rem;margin-top:0.5rem;border-top:1px solid #e7e5e4;">
+                <div style="padding-top:1rem;margin-top:0.5rem;border-top:1px solid #e7e5e4;font-size:0.875rem;color:#57534e;">
+                    <div style="display:flex;justify-content:space-between;padding:0.2rem 0;">
+                        <span>Subtotal</span>
+                        <span>${{ order.subtotal }}</span>
+                    </div>
+                    {% if order.discount_amount %}
+                    <div style="display:flex;justify-content:space-between;padding:0.2rem 0;color:#15803d;">
+                        <span>Discount</span>
+                        <span>-${{ order.discount_amount }}</span>
+                    </div>
+                    {% endif %}
+                    <div style="display:flex;justify-content:space-between;padding:0.2rem 0;">
+                        <span>Shipping</span>
+                        <span>{% if order.shipping_amount == 0 %}Free{% else %}${{ order.shipping_amount }}{% endif %}</span>
+                    </div>
+                    {% if order.tax_amount %}
+                    <div style="display:flex;justify-content:space-between;padding:0.2rem 0;">
+                        <span>Tax</span>
+                        <span>${{ order.tax_amount }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                <div style="display:flex;justify-content:space-between;font-weight:700;color:#1c1917;padding-top:0.85rem;margin-top:0.5rem;border-top:1px solid #e7e5e4;">
                     <span>Total</span>
-                    <span>${{ order.subtotal }}</span>
+                    <span>${{ order.total }}</span>
                 </div>
             </div>
 
@@ -111,6 +141,18 @@
                     {% if order.shipping_address_line2 %}<br>{{ order.shipping_address_line2 }}{% endif %}<br>
                     {{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}<br>
                     {{ order.shipping_country }}
+                </div>
+                <div style="margin-top:1rem;font-size:0.84rem;color:#57534e;line-height:1.7;">
+                    <div><strong>Method:</strong> {{ order.shipping_method_label }}</div>
+                    {% if order.shipped_at %}
+                    <div><strong>Shipped:</strong> {{ order.shipped_at|date:"N j, Y, g:i a" }}</div>
+                    {% endif %}
+                    {% if order.tracking_number %}
+                    <div><strong>Tracking:</strong> {{ order.tracking_number }}</div>
+                    {% endif %}
+                    {% if order.refunded_at %}
+                    <div><strong>Refunded:</strong> ${{ order.refund_amount }} on {{ order.refunded_at|date:"N j, Y, g:i a" }}</div>
+                    {% endif %}
                 </div>
             </div>
 

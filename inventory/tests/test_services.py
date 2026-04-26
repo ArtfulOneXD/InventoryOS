@@ -3,6 +3,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import close_old_connections, connections
 from django.test import TestCase, TransactionTestCase
 
@@ -10,6 +11,7 @@ from catalog.models import Product, ProductStatus, ProductVariant
 from inventory.exceptions import InsufficientStockError
 from inventory.models import InventoryItem, InventoryLedger, InventoryReason
 from inventory.services import adjust_stock, adjust_stock_variant, receive_stock, sell_stock
+from orders.models import Order, OrderItem
 
 
 class InventoryServiceTests(TestCase):
@@ -164,6 +166,71 @@ class InventoryServiceTests(TestCase):
         self.assertEqual(ledger_entry.product, self.product)
         self.assertEqual(ledger_entry.variant, variant)
         self.assertEqual(ledger_entry.sku_snapshot, variant.sku)
+
+    def test_inventory_item_rejects_variant_from_another_product(self):
+        other_product = Product.objects.create(
+            title="Another Product",
+            slug="another-product",
+            sku="PHASE1-OTHER-001",
+            description="",
+            price=Decimal("29.99"),
+            status=ProductStatus.ACTIVE,
+        )
+        other_variant = ProductVariant.objects.get(product=other_product, is_default=True)
+
+        invalid_item = InventoryItem(
+            product=self.product,
+            variant=other_variant,
+            quantity_available=1,
+            low_stock_threshold=0,
+        )
+
+        with self.assertRaises(ValidationError):
+            invalid_item.save()
+
+    def test_reduce_stock_for_order_links_ledger_entry_to_order(self):
+        variant = ProductVariant.objects.create(
+            product=self.product,
+            sku="PHASE1-001-GREEN",
+            price=Decimal("21.99"),
+            option_label="Green",
+            option_type="Color",
+        )
+        InventoryItem.objects.create(
+            variant=variant,
+            quantity_available=4,
+            low_stock_threshold=1,
+        )
+        order = Order.objects.create(
+            status="pending_payment",
+            payment_provider="stripe",
+            customer_first_name="Lora",
+            customer_last_name="Treasures",
+            customer_email="lora@example.com",
+            shipping_address_line1="123 Main St",
+            shipping_city="Seattle",
+            shipping_state="WA",
+            shipping_postal_code="98101",
+            shipping_country="US",
+            subtotal=Decimal("21.99"),
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            variant=variant,
+            title_snapshot="Phase 1 Product — Green",
+            price_snapshot=Decimal("21.99"),
+            quantity=1,
+            line_total=Decimal("21.99"),
+        )
+
+        from inventory.services import reduce_stock_for_order
+
+        errors = reduce_stock_for_order(order)
+
+        self.assertEqual(errors, [])
+        ledger_entry = InventoryLedger.objects.order_by("-created_at").first()
+        self.assertEqual(ledger_entry.order, order)
 
 
 class SellStockConcurrencyTests(TransactionTestCase):

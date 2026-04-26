@@ -1,5 +1,6 @@
 from cloudinary.models import CloudinaryField
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
 
 from core.models import BaseModel
 
@@ -94,6 +95,10 @@ class Product(BaseModel):
     def __str__(self) -> str:
         return f"{self.title} ({self.sku})"
 
+    def get_absolute_url(self) -> str:
+        from django.urls import reverse
+        return reverse("storefront:product_detail", kwargs={"slug": self.slug})
+
     @property
     def primary_image(self):
         """
@@ -148,6 +153,32 @@ class Product(BaseModel):
         except Exception:
             return False
 
+    @property
+    def approved_reviews(self):
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("reviews")
+        if prefetched is not None:
+            return [review for review in prefetched if review.is_approved]
+        if hasattr(self, "_approved_reviews"):
+            return self._approved_reviews
+        return list(self.reviews.filter(is_approved=True))
+
+    @property
+    def review_count_display(self) -> int:
+        annotated = getattr(self, "review_count", None)
+        if annotated is not None:
+            return annotated
+        return len(self.approved_reviews)
+
+    @property
+    def average_rating_display(self):
+        annotated = getattr(self, "average_rating", None)
+        if annotated is not None:
+            return annotated
+        approved = self.approved_reviews
+        if not approved:
+            return None
+        return sum(review.rating for review in approved) / len(approved)
+
 
 class ProductVariant(BaseModel):
     product = models.ForeignKey(
@@ -183,11 +214,14 @@ class ProductVariant(BaseModel):
 
     def save(self, *args, **kwargs):
         if self.is_default and self.product_id:
-            ProductVariant.objects.filter(
-                product_id=self.product_id,
-                is_default=True,
-            ).exclude(pk=self.pk).update(is_default=False)
-        super().save(*args, **kwargs)
+            with transaction.atomic():
+                ProductVariant.objects.filter(
+                    product_id=self.product_id,
+                    is_default=True,
+                ).exclude(pk=self.pk).update(is_default=False)
+                super().save(*args, **kwargs)
+        else:
+            super().save(*args, **kwargs)
 
 
 class ProductImage(BaseModel):
@@ -220,5 +254,59 @@ class ProductImage(BaseModel):
     class Meta:
         ordering = ["display_order", "created_at"]
 
+    def clean(self):
+        super().clean()
+        if self.product_id and self.variant_id and self.variant.product_id != self.product_id:
+            raise ValidationError({
+                "variant": "Assigned variant must belong to the same product as this image.",
+            })
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"Image for {self.product.title}"
+
+
+class StockAlert(models.Model):
+    """Customer request to be notified when a sold-out variant is restocked."""
+
+    email = models.EmailField()
+    variant = models.ForeignKey(
+        ProductVariant,
+        on_delete=models.CASCADE,
+        related_name="stock_alerts",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = [["email", "variant"]]
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.email} — {self.variant}"
+
+
+class Review(models.Model):
+    """Customer product review, requires staff approval before display."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="reviews")
+    display_name = models.CharField(max_length=100)
+    email = models.EmailField()
+    rating = models.PositiveSmallIntegerField()
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_approved = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if not (1 <= self.rating <= 5):
+            raise ValidationError({"rating": "Rating must be between 1 and 5."})
+
+    def __str__(self) -> str:
+        return f"{self.display_name} — {self.product.title} ({self.rating}★)"

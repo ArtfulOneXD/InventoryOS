@@ -2,8 +2,9 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import F, Prefetch, Q, Sum
+from django.db.models import Count, F, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -30,7 +31,7 @@ from catalog.models import Category, Product, ProductImage, ProductStatus, Produ
 from inventory.exceptions import InsufficientStockError, InvalidStockQuantityError
 from inventory.models import InventoryItem, InventoryLedger
 from inventory.services import adjust_stock_variant, sell_stock_variant
-from orders.models import Order, OrderStatus
+from orders.models import Order, OrderItem, OrderStatus
 from users.mixins import StaffRequiredMixin
 
 from .forms import ProductForm, RecordSaleForm, UserCreateForm, VariantForm, VariantStockAdjustmentForm
@@ -202,6 +203,7 @@ class HomeView(StaffRequiredMixin, TemplateView):
 
 class ProductListView(StaffRequiredMixin, View):
     template_name = "products/list.html"
+    paginate_by = 50
 
     def get(self, request):
         qs = Product.objects.select_related(
@@ -240,8 +242,20 @@ class ProductListView(StaffRequiredMixin, View):
                 if product.status == ProductStatus.ACTIVE and product.has_variant_low_stock
             ]
 
+        total_products = len(products)
+        paginator = Paginator(products, self.paginate_by)
+        page_obj = paginator.get_page(request.GET.get("page"))
+
+        query_params = request.GET.copy()
+        query_params.pop("page", None)
+        preserved_query = query_params.urlencode()
+
         return render(request, self.template_name, {
-            "products": products,
+            "products": page_obj.object_list,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "total_products": total_products,
+            "preserved_query": preserved_query,
             "categories": Category.objects.order_by("name"),
             "search": search,
             "category_filter": category_filter,
@@ -748,8 +762,14 @@ class VariantSetDefaultView(StaffRequiredMixin, View):
     def post(self, request, pk, variant_id):
         product = get_object_or_404(Product, pk=pk)
         variant = get_object_or_404(ProductVariant, pk=variant_id, product=product)
-        variant.is_default = True
-        variant.save()  # ProductVariant.save() clears other defaults automatically
+        with transaction.atomic():
+            variant.is_default = True
+            variant.save()  # ProductVariant.save() clears other defaults automatically
+
+            parent_inventory_item = InventoryItem.objects.filter(product=product).first()
+            if parent_inventory_item and parent_inventory_item.variant_id != variant.id:
+                parent_inventory_item.variant = variant
+                parent_inventory_item.save(update_fields=["variant", "updated_at"])
         messages.success(request, f'"{variant.option_label or variant.sku}" set as default variant.')
         return redirect("dashboard:product_edit", pk=pk)
 
@@ -787,6 +807,12 @@ class VariantDeleteView(StaffRequiredMixin, View):
         label = variant.option_label or variant.sku
 
         other_variants = product.variants.exclude(pk=variant.pk)
+        if not other_variants.exists():
+            messages.error(
+                request,
+                f'"{label}" is the only variant on this product. Keep at least one variant attached to every product.',
+            )
+            return redirect("dashboard:product_edit", pk=pk)
         if variant.is_default and other_variants.exists():
             messages.error(
                 request,
@@ -976,3 +1002,165 @@ class VariantImageSyncAllView(StaffRequiredMixin, View):
             )
 
         return redirect("dashboard:product_edit", pk=pk)
+
+
+# ── Order fulfillment ─────────────────────────────────────────────────────────
+
+class OrderMarkShippedView(StaffRequiredMixin, View):
+    def post(self, request, order_number):
+        order = get_object_or_404(Order, order_number=order_number)
+        if order.status not in (OrderStatus.PAID, OrderStatus.FULFILLED):
+            messages.error(request, "Only paid orders can be marked as shipped.")
+            return redirect("dashboard:order_detail", order_number=order_number)
+
+        tracking_number = request.POST.get("tracking_number", "").strip()
+        order.status = OrderStatus.SHIPPED
+        order.tracking_number = tracking_number
+        order.shipped_at = timezone.now()
+        order.save(update_fields=["status", "tracking_number", "shipped_at", "updated_at"])
+
+        try:
+            _send_shipping_notification(order)
+        except Exception:
+            import logging as _logging
+            _logging.getLogger(__name__).exception(
+                "Shipping notification email failed for order %s.", order.order_number
+            )
+
+        messages.success(request, f"Order {order.order_number} marked as shipped.")
+        return redirect("dashboard:order_detail", order_number=order_number)
+
+
+def _send_shipping_notification(order):
+    from django.conf import settings as django_settings
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+
+    context = {"order": order}
+    subject = f"Your Order Has Shipped — {order.order_number}"
+    text_body = render_to_string("email/order_shipped.txt", context)
+    html_body = render_to_string("email/order_shipped.html", context)
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=django_settings.DEFAULT_FROM_EMAIL,
+        to=[order.customer_email],
+    )
+    msg.attach_alternative(html_body, "text/html")
+    msg.send()
+
+
+class OrderIssueRefundView(StaffRequiredMixin, View):
+    def post(self, request, order_number):
+        order = get_object_or_404(Order, order_number=order_number)
+
+        if order.status not in (OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.FULFILLED):
+            messages.error(request, "Only paid/shipped/fulfilled orders can be refunded.")
+            return redirect("dashboard:order_detail", order_number=order_number)
+
+        try:
+            refund_amount_str = request.POST.get("refund_amount", "").strip()
+            refund_amount = Decimal(refund_amount_str) if refund_amount_str else order.total
+        except Exception:
+            messages.error(request, "Invalid refund amount.")
+            return redirect("dashboard:order_detail", order_number=order_number)
+
+        if refund_amount <= 0 or refund_amount > order.total:
+            messages.error(request, f"Refund amount must be between $0.01 and ${order.total:.2f}.")
+            return redirect("dashboard:order_detail", order_number=order_number)
+
+        try:
+            if order.payment_provider == "stripe" and order.provider_payment_id:
+                import stripe
+                from django.conf import settings as django_settings
+                stripe.api_key = django_settings.STRIPE_SECRET_KEY
+                stripe.Refund.create(
+                    payment_intent=order.provider_payment_id,
+                    amount=int(Decimal(str(refund_amount)) * 100),
+                )
+            elif order.payment_provider == "paypal" and order.provider_payment_id:
+                from payments.services import _paypal_access_token, _paypal_base_url, _paypal_request_headers
+                import requests as _requests
+                access_token = _paypal_access_token()
+                resp = _requests.post(
+                    f"{_paypal_base_url()}/v2/payments/captures/{order.provider_payment_id}/refund",
+                    headers=_paypal_request_headers(access_token),
+                    json={"amount": {"currency_code": "USD", "value": f"{refund_amount:.2f}"}},
+                    timeout=30,
+                )
+                if not resp.ok:
+                    raise RuntimeError(f"PayPal refund failed: {resp.text}")
+        except Exception as exc:
+            messages.error(request, f"Payment provider refund failed: {exc}")
+            return redirect("dashboard:order_detail", order_number=order_number)
+
+        order.status = OrderStatus.REFUNDED
+        order.refund_amount = refund_amount
+        order.refunded_at = timezone.now()
+        order.save(update_fields=["status", "refund_amount", "refunded_at", "updated_at"])
+        messages.success(request, f"Refund of ${refund_amount:.2f} issued for {order.order_number}.")
+        return redirect("dashboard:order_detail", order_number=order_number)
+
+
+# ── Analytics dashboard ───────────────────────────────────────────────────────
+
+class AnalyticsView(StaffRequiredMixin, View):
+    template_name = "dashboard/analytics.html"
+
+    def get(self, request):
+        import json
+        from datetime import timedelta
+
+        now = timezone.now()
+        thirty_days_ago = now - timedelta(days=30)
+
+        paid_orders = Order.objects.filter(
+            status__in=[OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.FULFILLED, OrderStatus.REFUNDED],
+            created_at__gte=thirty_days_ago,
+        ).order_by("created_at")
+
+        # Revenue by day (last 30 days)
+        revenue_by_day: dict = {}
+        for i in range(30):
+            day = (thirty_days_ago + timedelta(days=i + 1)).date()
+            revenue_by_day[str(day)] = Decimal("0.00")
+        for order in paid_orders:
+            day_str = str(order.created_at.date())
+            if day_str in revenue_by_day:
+                revenue_by_day[day_str] += order.subtotal - (order.discount_amount or Decimal("0"))
+
+        revenue_labels = json.dumps(list(revenue_by_day.keys()))
+        revenue_data = json.dumps([float(v) for v in revenue_by_day.values()])
+
+        # Orders by status
+        status_counts = dict(
+            Order.objects.values("status").annotate(count=Count("id")).values_list("status", "count")
+        )
+        status_labels = json.dumps([label for val, label in OrderStatus.choices if val in status_counts])
+        status_data = json.dumps([status_counts.get(val, 0) for val, label in OrderStatus.choices if val in status_counts])
+
+        # Top-selling products (by quantity sold)
+        top_products = list(
+            OrderItem.objects.filter(
+                order__status__in=[OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.FULFILLED],
+            )
+            .values("title_snapshot")
+            .annotate(total_qty=Sum("quantity"))
+            .order_by("-total_qty")[:10]
+        )
+        top_labels = json.dumps([p["title_snapshot"] for p in top_products])
+        top_data = json.dumps([p["total_qty"] for p in top_products])
+
+        total_revenue = sum(revenue_by_day.values())
+        total_orders = paid_orders.count()
+
+        return render(request, self.template_name, {
+            "revenue_labels": revenue_labels,
+            "revenue_data": revenue_data,
+            "status_labels": status_labels,
+            "status_data": status_data,
+            "top_labels": top_labels,
+            "top_data": top_data,
+            "total_revenue": total_revenue,
+            "total_orders": total_orders,
+        })

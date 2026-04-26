@@ -10,13 +10,17 @@
         <a href="{% url 'dashboard:order_list' %}" class="text-muted small text-decoration-none">← Orders</a>
         <h1 class="h4 mb-0 fw-semibold mt-1">{{ order.order_number }}</h1>
     </div>
-    <div>
+    <div class="d-flex align-items-center gap-2">
         {% if order.status == "paid" %}
             <span class="badge bg-success-subtle text-success-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Paid</span>
         {% elif order.status == "pending_payment" %}
             <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Pending Payment</span>
+        {% elif order.status == "shipped" %}
+            <span class="badge bg-primary-subtle text-primary-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Shipped</span>
         {% elif order.status == "fulfilled" %}
             <span class="badge bg-info-subtle text-info-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Fulfilled</span>
+        {% elif order.status == "refunded" %}
+            <span class="badge bg-danger-subtle text-danger-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Refunded</span>
         {% elif order.status == "cancelled" %}
             <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size:0.8rem; padding:0.4em 0.75em;">Cancelled</span>
         {% elif order.status == "failed" %}
@@ -27,7 +31,7 @@
 
 <div class="row g-4">
 
-    {# ── Left: items + payment ── #}
+    {# ── Left: items + payment + fulfillment actions ── #}
     <div class="col-lg-8">
 
         <div class="card border-0 shadow-sm mb-4">
@@ -61,9 +65,31 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="3" class="ps-0 text-end fw-semibold">Subtotal</td>
-                            <td class="pe-0 text-end fw-bold">${{ order.subtotal }}</td>
+                            <td colspan="3" class="ps-0 text-end text-muted">Subtotal</td>
+                            <td class="pe-0 text-end">${{ order.subtotal }}</td>
                         </tr>
+                        {% if order.discount_amount %}
+                        <tr>
+                            <td colspan="3" class="ps-0 text-end text-success">Discount{% if order.discount_code_applied %} ({{ order.discount_code_applied }}){% endif %}</td>
+                            <td class="pe-0 text-end text-success">-${{ order.discount_amount }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if order.tax_amount %}
+                        <tr>
+                            <td colspan="3" class="ps-0 text-end text-muted">Tax ({{ order.tax_rate|floatformat:2 }}%)</td>
+                            <td class="pe-0 text-end">${{ order.tax_amount }}</td>
+                        </tr>
+                        {% endif %}
+                        <tr class="border-top">
+                            <td colspan="3" class="ps-0 text-end fw-semibold">Total</td>
+                            <td class="pe-0 text-end fw-bold">${{ order.total }}</td>
+                        </tr>
+                        {% if order.refund_amount %}
+                        <tr>
+                            <td colspan="3" class="ps-0 text-end text-danger">Refunded</td>
+                            <td class="pe-0 text-end text-danger">-${{ order.refund_amount }}</td>
+                        </tr>
+                        {% endif %}
                     </tfoot>
                 </table>
             </div>
@@ -77,13 +103,72 @@
                     <dd class="col-sm-8">{{ order.payment_provider|title }}</dd>
 
                     <dt class="col-sm-4 text-muted fw-normal">Provider Order ID</dt>
-                    <dd class="col-sm-8"><code>{{ order.square_order_id|default:"—" }}</code></dd>
+                    <dd class="col-sm-8"><code>{{ order.provider_order_id|default:"—" }}</code></dd>
 
                     <dt class="col-sm-4 text-muted fw-normal">Provider Payment ID</dt>
-                    <dd class="col-sm-8"><code>{{ order.square_payment_id|default:"—" }}</code></dd>
+                    <dd class="col-sm-8"><code>{{ order.provider_payment_id|default:"—" }}</code></dd>
                 </dl>
             </div>
         </div>
+
+        {# ── Fulfillment: Mark as Shipped ── #}
+        {% if order.status == "paid" or order.status == "fulfilled" %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Fulfillment</h2>
+                <form method="post" action="{% url 'dashboard:order_mark_shipped' order.order_number %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium">Tracking Number <span class="text-muted fw-normal">(optional)</span></label>
+                        <input type="text" name="tracking_number" value="{{ order.tracking_number }}"
+                               class="form-control form-control-sm" placeholder="e.g. 1Z999AA10123456784">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-dark">
+                        Mark as Shipped
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% elif order.status == "shipped" %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Fulfillment</h2>
+                {% if order.tracking_number %}
+                <p class="text-muted small mb-1">Tracking: <strong>{{ order.tracking_number }}</strong></p>
+                {% endif %}
+                <p class="text-muted small mb-0">Shipped {{ order.shipped_at|date:"M j, Y, g:i a" }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {# ── Refund ── #}
+        {% if order.status == "paid" or order.status == "shipped" or order.status == "fulfilled" %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Refund</h2>
+                <form method="post" action="{% url 'dashboard:order_issue_refund' order.order_number %}"
+                      onsubmit="return confirm('Issue a refund for this order? This cannot be undone.');">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium">Refund Amount <span class="text-muted fw-normal">(leave blank for full refund of ${{ order.total }})</span></label>
+                        <div class="input-group input-group-sm" style="max-width:200px;">
+                            <span class="input-group-text">$</span>
+                            <input type="number" name="refund_amount" min="0.01" max="{{ order.total }}" step="0.01"
+                                   class="form-control" placeholder="{{ order.total }}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Issue Refund</button>
+                </form>
+            </div>
+        </div>
+        {% elif order.status == "refunded" %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-semibold text-muted text-uppercase mb-3">Refund</h2>
+                <p class="text-muted small mb-1">Refunded ${{ order.refund_amount }} on {{ order.refunded_at|date:"M j, Y, g:i a" }}</p>
+            </div>
+        </div>
+        {% endif %}
 
     </div>
 

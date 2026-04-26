@@ -161,6 +161,38 @@
                     {{ form.country.errors }}
                 </div>
 
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Shipping Method</p>
+                <div class="space-y-3 mb-8">
+                    {{ form.shipping_method.errors }}
+                    {% for choice in form.shipping_method %}
+                        {% with method=choice.data.value %}
+                        {% for quote in shipping_quotes %}
+                            {% if quote.code == method %}
+                            <label class="payment-option">
+                                <span class="flex items-start gap-3">
+                                    {{ choice.tag }}
+                                    <span>
+                                        <span class="payment-option-title">{{ quote.label }}</span>
+                                        <span class="payment-option-note">
+                                            {{ quote.description }}
+                                            <span class="provider-warning" style="color:#57534e;">
+                                                {% if quote.amount == 0 %}
+                                                Free
+                                                {% else %}
+                                                ${{ quote.amount }}
+                                                {% endif %}
+                                                · {{ quote.eta }}
+                                            </span>
+                                        </span>
+                                    </span>
+                                </span>
+                            </label>
+                            {% endif %}
+                        {% endfor %}
+                        {% endwith %}
+                    {% endfor %}
+                </div>
+
                 {# Notes #}
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Additional</p>
                 <div class="mb-8">
@@ -231,14 +263,152 @@
                     {% endfor %}
                 </div>
 
-                <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
-                    <span class="text-base font-semibold text-stone-900">Subtotal</span>
-                    <span class="text-base font-semibold text-stone-900 tabular-nums">${{ subtotal }}</span>
+                {# Discount code #}
+                <div class="pt-4 mt-2 border-t border-cream-200">
+                    <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-2.5">Discount Code</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="discount-code-input" placeholder="Enter code"
+                               value="{{ form.discount_code.value|default_if_none:'' }}"
+                               class="flex-1 px-3 py-2 text-sm border border-cream-300 rounded-lg bg-white text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 transition-all duration-150 uppercase">
+                        <button type="button" id="apply-discount-btn"
+                                class="px-3 py-2 border border-cream-300 text-sm font-medium text-stone-700 rounded-lg hover:border-stone-400 hover:bg-cream-100 transition-all duration-150 whitespace-nowrap">
+                            Apply
+                        </button>
+                    </div>
+                    {{ form.discount_code.errors }}
+                    <p id="discount-msg" class="mt-1.5 text-xs hidden"></p>
+                    {# Hidden field that carries the validated code to the server #}
+                    <input type="hidden" name="discount_code" id="discount-code-hidden" value="{{ form.discount_code.value|default_if_none:'' }}">
                 </div>
-                <p class="text-xs text-stone-400 mt-2">Shipping &amp; taxes calculated at payment.</p>
+
+                <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
+                    <span class="text-sm text-stone-600">Subtotal</span>
+                    <span class="text-sm text-stone-600 tabular-nums">${{ subtotal }}</span>
+                </div>
+                <div id="discount-row" class="flex justify-between items-center pt-1 hidden">
+                    <span class="text-sm text-green-600">Discount</span>
+                    <span id="discount-display" class="text-sm text-green-600 tabular-nums"></span>
+                </div>
+                <div class="flex justify-between items-center pt-1">
+                    <span id="shipping-label" class="text-sm text-stone-500">
+                        Shipping
+                        {% if shipping_estimate %}
+                        <span class="text-stone-400">({{ shipping_estimate }})</span>
+                        {% endif %}
+                    </span>
+                    <span id="shipping-display" class="text-sm text-stone-500 tabular-nums">
+                        {% if shipping_amount == 0 %}
+                        Free
+                        {% else %}
+                        ${{ shipping_amount }}
+                        {% endif %}
+                    </span>
+                </div>
+                {% if tax_rate %}
+                <div class="flex justify-between items-center pt-1">
+                    <span class="text-sm text-stone-500">Tax ({{ tax_rate_pct }}%)</span>
+                    <span id="tax-display" class="text-sm text-stone-500 tabular-nums">${{ tax_amount }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between items-center pt-2 mt-2 border-t border-cream-300">
+                    <span class="text-base font-semibold text-stone-900">Total</span>
+                    <span id="order-total" class="text-base font-semibold text-stone-900 tabular-nums">${{ order_total }}</span>
+                </div>
+                <p class="text-xs text-stone-400 mt-2">Shipping and tax are included in the total shown here.</p>
             </div>
 
         </div>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    var applyBtn        = document.getElementById('apply-discount-btn');
+    var codeInput       = document.getElementById('discount-code-input');
+    var hiddenInput     = document.getElementById('discount-code-hidden');
+    var msgEl           = document.getElementById('discount-msg');
+    var discountRow     = document.getElementById('discount-row');
+    var discountDisplay = document.getElementById('discount-display');
+    var shippingLabel   = document.getElementById('shipping-label');
+    var shippingDisplay = document.getElementById('shipping-display');
+    var taxDisplay      = document.getElementById('tax-display');
+    var totalEl         = document.getElementById('order-total');
+    var subtotal        = '{{ subtotal }}';
+    var taxRate         = parseFloat('{{ tax_rate }}') || 0;
+    var shippingQuotes  = {
+        {% for quote in shipping_quotes %}
+        '{{ quote.code }}': {
+            amount: parseFloat('{{ quote.amount }}') || 0,
+            eta: '{{ quote.eta|escapejs }}'
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    function selectedShippingMethod() {
+        var checked = document.querySelector('input[name="shipping_method"]:checked');
+        return checked ? checked.value : '{{ selected_shipping_method }}';
+    }
+
+    function updateTotals(discountAmount) {
+        var shipping = shippingQuotes[selectedShippingMethod()] || shippingQuotes['{{ selected_shipping_method }}'];
+        var afterDiscount = (parseFloat(subtotal) - (discountAmount || 0));
+        if (afterDiscount < 0) afterDiscount = 0;
+        var tax = taxRate ? Math.round(afterDiscount * taxRate * 100) / 100 : 0;
+        var grandTotal = (afterDiscount + (shipping ? shipping.amount : 0) + tax).toFixed(2);
+
+        if (shippingDisplay) {
+            shippingDisplay.textContent = !shipping || shipping.amount === 0 ? 'Free' : '$' + shipping.amount.toFixed(2);
+        }
+        if (shippingLabel && shipping && shipping.eta) {
+            shippingLabel.innerHTML = 'Shipping <span class="text-stone-400">(' + shipping.eta + ')</span>';
+        }
+        if (taxDisplay) { taxDisplay.textContent = '$' + tax.toFixed(2); }
+        totalEl.textContent = '$' + grandTotal;
+    }
+
+    if (!applyBtn) return;
+
+    applyBtn.addEventListener('click', function () {
+        var code = codeInput.value.trim().toUpperCase();
+        if (!code) return;
+
+        fetch('{% url "validate_discount" %}?code=' + encodeURIComponent(code) + '&subtotal=' + encodeURIComponent(subtotal), {
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            msgEl.classList.remove('hidden', 'text-green-600', 'text-red-600');
+            if (data.valid) {
+                msgEl.classList.add('text-green-600');
+                msgEl.textContent = data.message;
+                hiddenInput.value = code;
+                discountRow.classList.remove('hidden');
+                discountDisplay.textContent = '-$' + data.discount_amount;
+                updateTotals(parseFloat(data.discount_amount));
+            } else {
+                msgEl.classList.add('text-red-600');
+                msgEl.textContent = data.message;
+                hiddenInput.value = '';
+                discountRow.classList.add('hidden');
+                updateTotals(0);
+            }
+        });
+    });
+
+    codeInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyBtn.click(); }
+    });
+
+    document.querySelectorAll('input[name="shipping_method"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            var discountAmount = hiddenInput.value && discountDisplay.textContent
+                ? parseFloat(discountDisplay.textContent.replace('-$', '')) || 0
+                : 0;
+            updateTotals(discountAmount);
+        });
+    });
+}());
+</script>
 {% endblock %}

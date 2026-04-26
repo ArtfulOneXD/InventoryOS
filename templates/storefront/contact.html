@@ -1,0 +1,24 @@
+{% extends "storefront/info_layout.html" %}
+
+{% block info_title %}Contact Us — Lora's Treasures{% endblock %}
+{% block info_eyebrow %}Help{% endblock %}
+{% block info_heading %}Contact Us{% endblock %}
+{% block info_intro %}<p class="text-sm text-stone-500 mt-3">Questions about an order, shipping, custom work, or a piece you saw on social media? We’d love to help.</p>{% endblock %}
+{% block info_content %}
+<div>
+    <p class="font-medium text-stone-900">Email</p>
+    <p><a href="mailto:hello@lorastreasures.com" class="underline underline-offset-2">hello@lorastreasures.com</a></p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Order Support</p>
+    <p>If you are checking on an existing order, use our <a href="{% url 'order_lookup' %}" class="underline underline-offset-2">order lookup page</a> or include your order number when you email us.</p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Response Time</p>
+    <p>We usually reply within 1-2 business days.</p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Social</p>
+    <p>Find new releases and behind-the-scenes updates on Instagram and Etsy from the footer links below.</p>
+</div>
+{% endblock %}

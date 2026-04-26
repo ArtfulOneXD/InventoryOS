@@ -61,9 +61,27 @@
                 </select>
                 {% endif %}
 
-                {% if search %}
-                <input type="hidden" name="search" value="{{ search }}">
-                {% endif %}
+                {# ── Price range presets ── #}
+                <div class="flex items-center gap-1.5 border border-cream-300 rounded-lg px-2 py-1 bg-white">
+                    <span class="text-[11px] font-semibold tracking-wider uppercase text-stone-400 mr-1">Price:</span>
+                    {% for label, pmin, pmax in price_presets %}
+                    <button type="button"
+                            class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-all duration-150
+                                   {% if price_min == pmin and price_max == pmax %}bg-stone-900 text-white{% else %}text-stone-500 hover:text-stone-900{% endif %}"
+                            onclick="setPriceRange('{{ pmin }}','{{ pmax }}')">{{ label }}</button>
+                    {% endfor %}
+                    <button type="button"
+                            class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-all duration-150 {% if not price_min and not price_max %}bg-stone-900 text-white{% else %}text-stone-500 hover:text-stone-900{% endif %}"
+                            onclick="setPriceRange('','')">All</button>
+                </div>
+                <input type="hidden" id="price-min-input" name="price_min" value="{{ price_min }}">
+                <input type="hidden" id="price-max-input" name="price_max" value="{{ price_max }}">
+
+                <select name="sort" class="filter-select {% if sort != 'name' %}is-active{% endif %}" onchange="this.form.submit()">
+                    {% for value, label in sort_options %}
+                    <option value="{{ value }}" {% if value == sort %}selected{% endif %}>Sort: {{ label }}</option>
+                    {% endfor %}
+                </select>
 
                 <div class="relative ml-auto w-full sm:w-auto" style="min-width:200px; max-width:280px;">
                     <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -77,6 +95,8 @@
                     {% if category_slug %}<input type="hidden" name="category" value="{{ category_slug }}">{% endif %}
                     {% if color_filter %}<input type="hidden" name="color" value="{{ color_filter }}">{% endif %}
                     {% if size_filter %}<input type="hidden" name="size" value="{{ size_filter }}">{% endif %}
+                    {% if price_min %}<input type="hidden" name="price_min" value="{{ price_min }}">{% endif %}
+                    {% if price_max %}<input type="hidden" name="price_max" value="{{ price_max }}">{% endif %}
                 </div>
             </div>
 
@@ -128,13 +148,14 @@
         {# Results meta #}
         <div class="flex items-center justify-between mb-6">
             <p class="text-xs text-stone-400">
-                {{ products|length }} item{{ products|length|pluralize }}
+                {{ paginator.count }} item{{ paginator.count|pluralize }}
                 {% if search %} for "<strong class="text-stone-600">{{ search }}</strong>"{% endif %}
                 {% if category_slug %} in <strong class="text-stone-600">{{ category_slug }}</strong>{% endif %}
                 {% if color_filter %} &middot; <strong class="text-stone-600">{{ color_filter }}</strong>{% endif %}
                 {% if size_filter %} &middot; <strong class="text-stone-600">{{ size_filter }}</strong>{% endif %}
+                {% if page_obj.paginator.num_pages > 1 %} &middot; Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}{% endif %}
             </p>
-            {% if search or category_slug or color_filter or size_filter %}
+            {% if search or category_slug or color_filter or size_filter or price_min or price_max or sort != "name" %}
             <a href="{% url 'storefront:shop' %}"
                class="text-xs text-stone-400 hover:text-stone-700 border border-cream-300 hover:border-stone-300 px-3 py-1.5 rounded-full transition-all duration-150">
                 Clear filters
@@ -166,11 +187,41 @@
                 <div class="p-4">
                     <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ product.category.name|default:"" }}</p>
                     <p class="text-sm font-medium text-stone-900 leading-snug mb-1.5">{{ product.title }}</p>
+                    {% include "storefront/_rating_summary.html" with product=product %}
                     <p class="text-sm font-semibold text-stone-900">${{ product.price }}</p>
                 </div>
             </a>
             {% endfor %}
         </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-10">
+            {% if page_obj.has_previous %}
+            <a href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-600 hover:border-stone-400 hover:text-stone-900 transition-all duration-150">
+                Previous
+            </a>
+            {% endif %}
+
+            {% for page_number in paginator.page_range %}
+                {% if page_number == page_obj.number %}
+                <span class="px-3 py-2 bg-stone-900 text-white rounded-lg text-sm font-medium">{{ page_number }}</span>
+                {% elif page_number >= page_obj.number|add:-2 and page_number <= page_obj.number|add:2 %}
+                <a href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_number }}"
+                   class="px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-600 hover:border-stone-400 hover:text-stone-900 transition-all duration-150">
+                    {{ page_number }}
+                </a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <a href="?{% if preserved_query %}{{ preserved_query }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-600 hover:border-stone-400 hover:text-stone-900 transition-all duration-150">
+                Next
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
         {% else %}
         <div class="text-center py-24">
             <p class="text-stone-400 text-sm mb-6">No products found.</p>
@@ -205,8 +256,15 @@
         });
     }
 
+    function setPriceRange(pmin, pmax) {
+        document.getElementById('price-min-input').value = pmin;
+        document.getElementById('price-max-input').value = pmax;
+        document.getElementById('filter-form').submit();
+    }
+
     window.toggleTag           = toggleTag;
     window.syncTagsFromSelect  = syncTagsFromSelect;
+    window.setPriceRange       = setPriceRange;
 }());
 </script>
 

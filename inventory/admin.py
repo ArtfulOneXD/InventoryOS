@@ -46,7 +46,7 @@ class InventoryLedgerAdmin(admin.ModelAdmin):
         "sale_channel",
         "delta",
         "resulting_quantity",
-        "order_id",
+        "order",
         "note",
         "created_at",
     )

@@ -108,6 +108,19 @@ PAYPAL_BASE_URL = env(
     default="https://api-m.sandbox.paypal.com",
 )
 
+# ── Email ────────────────────────────────────────────────────────────────────
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Lora's Treasures <hello@lorastreasures.com>")
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+
+# ── Tax ──────────────────────────────────────────────────────────────────────
+# Decimal fraction: 0.08 = 8%. Set to 0.0 to disable tax entirely.
+TAX_RATE = env.float("TAX_RATE", default=0.0)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "users.CustomUser"
 

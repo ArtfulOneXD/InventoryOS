@@ -18,8 +18,12 @@
                 <span class="inline-flex items-center px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full text-xs font-semibold tracking-wide">Payment Confirmed</span>
             {% elif order.status == "pending_payment" %}
                 <span class="inline-flex items-center px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-semibold tracking-wide">Awaiting Payment</span>
+            {% elif order.status == "shipped" %}
+                <span class="inline-flex items-center px-3 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded-full text-xs font-semibold tracking-wide">Shipped</span>
             {% elif order.status == "fulfilled" %}
                 <span class="inline-flex items-center px-3 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded-full text-xs font-semibold tracking-wide">Fulfilled</span>
+            {% elif order.status == "refunded" %}
+                <span class="inline-flex items-center px-3 py-1 bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200 rounded-full text-xs font-semibold tracking-wide">Refunded</span>
             {% else %}
                 <span class="inline-flex items-center px-3 py-1 bg-stone-100 text-stone-600 border border-stone-200 rounded-full text-xs font-semibold tracking-wide">{{ order.get_status_display }}</span>
             {% endif %}
@@ -38,9 +42,32 @@
                 {% endfor %}
             </div>
 
-            <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
+            <div class="pt-4 mt-2 border-t border-cream-300 text-sm text-stone-600 space-y-1.5">
+                <div class="flex justify-between items-center">
+                    <span>Subtotal</span>
+                    <span class="tabular-nums">${{ order.subtotal }}</span>
+                </div>
+                {% if order.discount_amount %}
+                <div class="flex justify-between items-center text-green-700">
+                    <span>Discount</span>
+                    <span class="tabular-nums">-${{ order.discount_amount }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between items-center">
+                    <span>Shipping</span>
+                    <span class="tabular-nums">{% if order.shipping_amount == 0 %}Free{% else %}${{ order.shipping_amount }}{% endif %}</span>
+                </div>
+                {% if order.tax_amount %}
+                <div class="flex justify-between items-center">
+                    <span>Tax</span>
+                    <span class="tabular-nums">${{ order.tax_amount }}</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="flex justify-between items-center pt-4 mt-4 border-t border-cream-300">
                 <span class="text-sm font-semibold text-stone-900">Total</span>
-                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.subtotal }}</span>
+                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.total }}</span>
             </div>
         </div>
 
@@ -51,6 +78,18 @@
             <p class="text-sm text-stone-500">{{ order.shipping_address_line1 }}</p>
             {% if order.shipping_address_line2 %}<p class="text-sm text-stone-500">{{ order.shipping_address_line2 }}</p>{% endif %}
             <p class="text-sm text-stone-500">{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}, {{ order.shipping_country }}</p>
+            <div class="mt-4 text-sm text-stone-500 space-y-1">
+                <p><strong class="text-stone-700">Method:</strong> {{ order.shipping_method_label }}</p>
+                {% if order.shipped_at %}
+                <p><strong class="text-stone-700">Shipped:</strong> {{ order.shipped_at|date:"F j, Y, g:i a" }}</p>
+                {% endif %}
+                {% if order.tracking_number %}
+                <p><strong class="text-stone-700">Tracking:</strong> {{ order.tracking_number }}</p>
+                {% endif %}
+                {% if order.refunded_at %}
+                <p><strong class="text-stone-700">Refunded:</strong> ${{ order.refund_amount }} on {{ order.refunded_at|date:"F j, Y, g:i a" }}</p>
+                {% endif %}
+            </div>
         </div>
 
         <a href="{% url 'storefront:shop' %}"

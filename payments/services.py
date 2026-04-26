@@ -4,9 +4,10 @@ import logging
 
 import requests
 from django.conf import settings
+from django.db import transaction
 
 from inventory.services import reduce_stock_for_order
-from orders.models import OrderStatus
+from orders.models import Order, OrderStatus
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,8 @@ def is_payment_provider_enabled(provider: str) -> bool:
 
 
 def _decimal_to_cents(amount) -> int:
-    return int(amount * 100)
+    from decimal import Decimal
+    return int(Decimal(str(amount)) * 100)
 
 
 def _stripe_client():
@@ -62,13 +64,22 @@ def create_stripe_checkout(order, success_url: str, cancel_url: str) -> str:
     """
     stripe = _stripe_client()
 
-    session = stripe.checkout.Session.create(
-        mode="payment",
-        customer_email=order.customer_email,
-        client_reference_id=order.order_number,
-        success_url=f"{success_url}?session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=cancel_url,
-        line_items=[
+    if order.discount_amount > 0 or order.tax_amount > 0 or order.shipping_amount > 0:
+        # Single consolidated line item when discount or tax adjusts the total —
+        # Stripe Checkout can't accept negative amounts, and this keeps shipping,
+        # tax, and discounts aligned with the internal order total.
+        line_items = [
+            {
+                "price_data": {
+                    "currency": "usd",
+                    "product_data": {"name": f"Lora's Treasures — Order {order.order_number}"},
+                    "unit_amount": _decimal_to_cents(order.total),
+                },
+                "quantity": 1,
+            }
+        ]
+    else:
+        line_items = [
             {
                 "price_data": {
                     "currency": "usd",
@@ -78,14 +89,22 @@ def create_stripe_checkout(order, success_url: str, cancel_url: str) -> str:
                 "quantity": item.quantity,
             }
             for item in order.items.all()
-        ],
+        ]
+
+    session = stripe.checkout.Session.create(
+        mode="payment",
+        customer_email=order.customer_email,
+        client_reference_id=order.order_number,
+        success_url=f"{success_url}?session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=cancel_url,
+        line_items=line_items,
         metadata={"order_number": order.order_number},
         payment_intent_data={"metadata": {"order_number": order.order_number}},
     )
 
-    order.square_order_id = session.id
-    order.square_checkout_url = session.url
-    order.save(update_fields=["square_order_id", "square_checkout_url", "updated_at"])
+    order.provider_order_id = session.id
+    order.provider_checkout_url = session.url
+    order.save(update_fields=["provider_order_id", "provider_checkout_url", "updated_at"])
     return session.url
 
 
@@ -122,8 +141,8 @@ def _paypal_access_token() -> str:
 
 def create_paypal_order(order) -> str:
     """Create or reuse a PayPal order ID for the given internal order."""
-    if order.square_order_id:
-        return order.square_order_id
+    if order.provider_order_id:
+        return order.provider_order_id
 
     access_token = _paypal_access_token()
     response = requests.post(
@@ -141,7 +160,7 @@ def create_paypal_order(order) -> str:
                     "description": f"Order {order.order_number}",
                     "amount": {
                         "currency_code": "USD",
-                        "value": f"{order.subtotal:.2f}",
+                        "value": f"{order.total:.2f}",
                     },
                 }
             ],
@@ -152,16 +171,16 @@ def create_paypal_order(order) -> str:
         raise RuntimeError(f"PayPal order creation failed: {response.text}")
 
     paypal_order_id = response.json()["id"]
-    order.square_order_id = paypal_order_id
-    order.save(update_fields=["square_order_id", "updated_at"])
+    order.provider_order_id = paypal_order_id
+    order.save(update_fields=["provider_order_id", "updated_at"])
     return paypal_order_id
 
 
 def capture_paypal_order(order, paypal_order_id: str) -> str:
     """Capture an approved PayPal order and return the provider capture ID."""
     if order.status == OrderStatus.PAID:
-        return order.square_payment_id or ""
-    if order.square_order_id and order.square_order_id != paypal_order_id:
+        return order.provider_payment_id or ""
+    if order.provider_order_id and order.provider_order_id != paypal_order_id:
         raise RuntimeError("The PayPal order ID did not match the pending order.")
 
     access_token = _paypal_access_token()
@@ -198,26 +217,41 @@ def mark_order_paid(order, provider_order_id: str = "", provider_payment_id: str
     """
     Idempotently mark an order as paid and trigger stock reduction + confirmation email.
 
-    The Order model still uses Square-named provider reference fields; this helper
-    treats them as generic external order/payment IDs so we can support Stripe and
-    PayPal without changing the database schema first.
+    Acquires a row-level lock inside a transaction so that concurrent webhooks cannot
+    both pass the status check and double-deduct inventory.  Also guards against
+    re-activating orders that the customer already cancelled.
     """
-    updated_fields = []
-    if provider_order_id and order.square_order_id != provider_order_id:
-        order.square_order_id = provider_order_id
-        updated_fields.append("square_order_id")
-    if provider_payment_id and order.square_payment_id != provider_payment_id:
-        order.square_payment_id = provider_payment_id
-        updated_fields.append("square_payment_id")
-    if order.status != OrderStatus.PAID:
-        order.status = OrderStatus.PAID
-        updated_fields.append("status")
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
 
-    if updated_fields:
-        updated_fields.append("updated_at")
+        if order.status in (OrderStatus.PAID, OrderStatus.CANCELLED, OrderStatus.FAILED):
+            return False
+
+        updated_fields = ["status", "updated_at"]
+        if provider_order_id and order.provider_order_id != provider_order_id:
+            order.provider_order_id = provider_order_id
+            updated_fields.append("provider_order_id")
+        if provider_payment_id and order.provider_payment_id != provider_payment_id:
+            order.provider_payment_id = provider_payment_id
+            updated_fields.append("provider_payment_id")
+        order.status = OrderStatus.PAID
         order.save(update_fields=updated_fields)
-    elif order.status == OrderStatus.PAID:
-        return False
+
+    # Mark any captured abandoned cart record as converted.
+    from orders.models import AbandonedCart
+
+    AbandonedCart.objects.filter(
+        email__iexact=order.customer_email,
+        converted=False,
+    ).update(converted=True)
+
+    # Increment discount code usage counter if one was applied.
+    if order.discount_code_applied:
+        from orders.models import DiscountCode
+        from django.db.models import F
+        DiscountCode.objects.filter(code=order.discount_code_applied).update(
+            current_uses=F("current_uses") + 1
+        )
 
     errors = reduce_stock_for_order(order)
     if errors:
@@ -231,7 +265,7 @@ def mark_order_paid(order, provider_order_id: str = "", provider_payment_id: str
         send_order_confirmation_email(order)
     except Exception:
         logger.exception(
-            "Order confirmation email stub raised for order %s.",
+            "Order confirmation email failed for order %s.",
             order.order_number,
         )
 
@@ -239,15 +273,26 @@ def mark_order_paid(order, provider_order_id: str = "", provider_payment_id: str
 
 
 def send_order_confirmation_email(order) -> None:
-    """
-    Stub — send a confirmation email to the customer after payment is confirmed.
-    Fill in with Django's email backend when ready.
-    Call this after the webhook confirms payment; wrap the call in try/except
-    so email failure never blocks the order confirmation flow.
-    """
-    # TODO: render an email template and send via django.core.mail.send_mail
+    """Send a confirmation email to the customer after payment is confirmed."""
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+
+    context = {"order": order}
+    subject = f"Order Confirmed — {order.order_number}"
+    text_body = render_to_string("email/order_confirmation.txt", context)
+    html_body = render_to_string("email/order_confirmation.html", context)
+
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[order.customer_email],
+    )
+    msg.attach_alternative(html_body, "text/html")
+    msg.send()
+
     logger.info(
-        "Order confirmation email stub called for order %s (%s).",
+        "Order confirmation email sent for order %s to %s.",
         order.order_number,
         order.customer_email,
     )

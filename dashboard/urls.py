@@ -19,6 +19,10 @@ urlpatterns = [
     # Orders
     path("orders/", views.OrderListView.as_view(), name="order_list"),
     path("orders/<str:order_number>/", views.OrderDetailView.as_view(), name="order_detail"),
+    path("orders/<str:order_number>/mark-shipped/", views.OrderMarkShippedView.as_view(), name="order_mark_shipped"),
+    path("orders/<str:order_number>/refund/", views.OrderIssueRefundView.as_view(), name="order_issue_refund"),
+    # Analytics
+    path("analytics/", views.AnalyticsView.as_view(), name="analytics"),
     # Product images
     path("products/<uuid:pk>/images/upload/", views.ProductImageUploadView.as_view(), name="product_image_upload"),
     path("products/<uuid:pk>/images/reorder/", views.ProductImageReorderView.as_view(), name="product_image_reorder"),

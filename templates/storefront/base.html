@@ -178,11 +178,139 @@
 
 {# ─────────────────────────────────────────── Footer ── #}
 <footer class="mt-24 border-t border-cream-300 bg-cream-50">
-    <div class="max-w-6xl mx-auto px-5 sm:px-8 py-12 text-center">
-        <p class="font-serif text-lg text-stone-400 mb-1">Lora's Treasures</p>
-        <p class="text-xs text-stone-400 tracking-widest uppercase">© {% now "Y" %} &nbsp;·&nbsp; Handmade with care</p>
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 py-16">
+
+        {# ── Top row: brand + newsletter ── #}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-10 mb-14">
+
+            <div>
+                <p class="font-serif text-2xl text-stone-900 mb-2">Lora's Treasures</p>
+                <p class="text-sm text-stone-500 leading-relaxed max-w-xs">
+                    Handmade jewelry crafted with care. Each piece is one of a kind, made to be worn and treasured.
+                </p>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">Stay in the Loop</p>
+                <p class="text-sm text-stone-500 mb-4">New pieces, restocks, and the occasional treat.</p>
+                <form id="newsletter-form" class="flex gap-2">
+                    {% csrf_token %}
+                    <input
+                        type="email"
+                        name="email"
+                        placeholder="your@email.com"
+                        required
+                        class="flex-1 px-3.5 py-2.5 text-sm border border-cream-300 rounded-lg bg-white text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 transition-all duration-150"
+                    >
+                    <button type="submit"
+                            class="px-4 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200 whitespace-nowrap">
+                        Subscribe
+                    </button>
+                </form>
+                <p id="newsletter-msg" class="mt-2 text-xs text-stone-500 hidden"></p>
+            </div>
+        </div>
+
+        {# ── Link columns ── #}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-8 pb-14 border-b border-cream-200">
+
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Shop</p>
+                <ul class="space-y-2.5">
+                    <li><a href="{% url 'storefront:shop' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">All Jewelry</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=necklaces" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Necklaces</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=earrings" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Earrings</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=bracelets" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Bracelets</a></li>
+                    <li><a href="{% url 'storefront:wishlist' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">My Wishlist</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Help</p>
+                <ul class="space-y-2.5">
+                    <li><a href="{% url 'storefront:contact' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Contact Us</a></li>
+                    <li><a href="{% url 'order_lookup' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Track Your Order</a></li>
+                    <li><a href="{% url 'storefront:shipping_info' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Shipping Info</a></li>
+                    <li><a href="{% url 'storefront:returns' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Returns &amp; Exchanges</a></li>
+                    <li><a href="{% url 'storefront:faq' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">FAQ</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">About</p>
+                <ul class="space-y-2.5">
+                    <li><a href="{% url 'storefront:our_story' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Our Story</a></li>
+                    <li><a href="{% url 'storefront:materials_care' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Materials &amp; Care</a></li>
+                    <li><a href="{% url 'storefront:custom_orders' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Custom Orders</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Follow</p>
+                <ul class="space-y-2.5">
+                    <li>
+                        <a href="https://instagram.com/lorastreasures" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+                            Instagram
+                        </a>
+                    </li>
+                    <li>
+                        <a href="https://etsy.com/shop/lorastreasures" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+                            Etsy Shop
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        {# ── Bottom bar ── #}
+        <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p class="text-xs text-stone-400">© {% now "Y" %} Lora's Treasures &nbsp;·&nbsp; Handmade with care</p>
+            <div class="flex items-center gap-4">
+                <a href="{% url 'storefront:privacy_policy' %}" class="text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Privacy Policy</a>
+                <a href="{% url 'storefront:terms' %}" class="text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Terms of Service</a>
+            </div>
+        </div>
+
     </div>
 </footer>
+
+<script>
+(function () {
+    var form = document.getElementById('newsletter-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = form.querySelector('[name="email"]').value;
+        var csrf = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+        var msg = document.getElementById('newsletter-msg');
+        fetch('{% url "storefront:newsletter_subscribe" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: 'email=' + encodeURIComponent(email),
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            msg.textContent = data.message;
+            msg.className = 'mt-2 text-xs ' + (data.ok ? 'text-green-600' : 'text-red-600');
+            msg.classList.remove('hidden');
+            if (data.ok) form.querySelector('[name="email"]').value = '';
+        })
+        .catch(function () {
+            msg.textContent = 'Something went wrong. Please try again.';
+            msg.className = 'mt-2 text-xs text-red-600';
+            msg.classList.remove('hidden');
+        });
+    });
+}());
+</script>
 
 {# ─────────────────────────────── Scroll reveal ── #}
 <script>
@@ -204,5 +332,42 @@
 </script>
 
 {% block extra_scripts %}{% endblock %}
+
+{# ── GDPR Cookie Consent Banner ── #}
+<div id="cookie-banner"
+     class="fixed bottom-0 left-0 right-0 z-50 bg-stone-900 text-white px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm"
+     style="display:none;">
+    <p class="text-stone-300 leading-relaxed max-w-2xl">
+        We use cookies to improve your experience and for analytics. By continuing, you agree to our use of cookies.
+        <a href="/privacy-policy/" class="underline underline-offset-2 text-white hover:text-cream-200 transition-colors duration-150 ml-1">Learn more</a>
+    </p>
+    <div class="flex gap-2 shrink-0">
+        <button onclick="acceptCookies()" id="accept-cookies-btn"
+                class="px-4 py-2 bg-white text-stone-900 text-xs font-semibold rounded-lg hover:bg-cream-200 transition-colors duration-150 whitespace-nowrap">
+            Accept All
+        </button>
+        <button onclick="declineCookies()"
+                class="px-4 py-2 border border-stone-600 text-stone-300 text-xs font-medium rounded-lg hover:border-stone-400 hover:text-white transition-colors duration-150 whitespace-nowrap">
+            Necessary Only
+        </button>
+    </div>
+</div>
+<script>
+(function () {
+    var consent = localStorage.getItem('cookie_consent');
+    if (!consent) {
+        var banner = document.getElementById('cookie-banner');
+        if (banner) banner.style.display = 'flex';
+    }
+})();
+function acceptCookies() {
+    localStorage.setItem('cookie_consent', 'accepted');
+    document.getElementById('cookie-banner').style.display = 'none';
+}
+function declineCookies() {
+    localStorage.setItem('cookie_consent', 'declined');
+    document.getElementById('cookie-banner').style.display = 'none';
+}
+</script>
 </body>
 </html>

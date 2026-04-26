@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from inventory.models import InventoryItem
 
-from .models import Category, Product, ProductImage, ProductVariant, Supplier
+from .models import Category, Product, ProductImage, ProductVariant, Review, StockAlert, Supplier
 
 
 @admin.register(Category)
@@ -102,3 +102,25 @@ class ProductAdmin(admin.ModelAdmin):
     def low_stock_indicator(self, obj):
         inventory_item = self._get_inventory_item(obj)
         return inventory_item.is_low_stock if inventory_item else False
+
+
+@admin.register(StockAlert)
+class StockAlertAdmin(admin.ModelAdmin):
+    list_display = ("email", "variant", "created_at", "notified_at")
+    list_filter = ("notified_at",)
+    search_fields = ("email", "variant__sku", "variant__product__title")
+    readonly_fields = ("created_at", "notified_at")
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display = ("display_name", "product", "rating", "is_approved", "created_at")
+    list_filter = ("is_approved", "rating")
+    search_fields = ("display_name", "email", "product__title", "body")
+    readonly_fields = ("created_at",)
+    actions = ["approve_reviews"]
+
+    @admin.action(description="Approve selected reviews")
+    def approve_reviews(self, request, queryset):
+        updated = queryset.update(is_approved=True)
+        self.message_user(request, f"{updated} review(s) approved.")

@@ -47,6 +47,6 @@ def ensure_inventory_item_exists(sender, instance, **kwargs):
             update_fields.append("updated_at")
             default_variant.save(update_fields=update_fields)
 
-    if inventory_item.variant_id is None:
+    if inventory_item.variant_id != default_variant.id:
         inventory_item.variant = default_variant
         inventory_item.save(update_fields=["variant", "updated_at"])

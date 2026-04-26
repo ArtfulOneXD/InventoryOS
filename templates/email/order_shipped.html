@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Order Has Shipped</title>
+<style>
+  body { font-family: Georgia, serif; background: #faf9f7; color: #1c1917; margin: 0; padding: 0; }
+  .wrapper { max-width: 560px; margin: 40px auto; background: #ffffff; border: 1px solid #e8e3dc; border-radius: 12px; overflow: hidden; }
+  .header { background: #1c1917; padding: 28px 32px; text-align: center; }
+  .header h1 { color: #fff; font-size: 1.1rem; font-weight: 400; letter-spacing: 0.08em; margin: 0; }
+  .body { padding: 32px; }
+  .tracking-box { background: #f5f0eb; border: 1px solid #e8e3dc; border-radius: 8px; padding: 16px 20px; margin: 20px 0; text-align: center; }
+  .tracking-box .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; margin-bottom: 4px; }
+  .tracking-box .value { font-size: 1.1rem; font-weight: 600; color: #1c1917; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.875rem; }
+  th { text-align: left; color: #78716c; font-weight: 500; border-bottom: 1px solid #e8e3dc; padding: 6px 0; }
+  td { padding: 10px 0; border-bottom: 1px solid #f5f0eb; }
+  .footer { padding: 20px 32px; background: #faf9f7; text-align: center; font-size: 0.78rem; color: #a8a29e; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header"><h1>Lora's Treasures</h1></div>
+  <div class="body">
+    <p style="font-size:1.2rem; font-weight:600; margin-top:0;">Your order is on its way, {{ order.customer_first_name }}!</p>
+    <p style="color:#57534e; font-size:0.875rem;">Order <strong>{{ order.order_number }}</strong> has shipped.</p>
+
+    {% if order.tracking_number %}
+    <div class="tracking-box">
+      <p class="label">Tracking Number</p>
+      <p class="value">{{ order.tracking_number }}</p>
+    </div>
+    {% endif %}
+
+    <table>
+      <thead><tr><th>Item</th><th style="text-align:right;">Total</th></tr></thead>
+      <tbody>
+        {% for item in order.items.all %}
+        <tr>
+          <td>{{ item.title_snapshot }} &times; {{ item.quantity }}</td>
+          <td style="text-align:right;">${{ item.line_total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <p style="font-size:0.8125rem; color:#57534e; margin-top:24px;"><strong>Shipping to:</strong><br>
+    {{ order.shipping_address_line1 }}{% if order.shipping_address_line2 %}, {{ order.shipping_address_line2 }}{% endif %}<br>
+    {{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}<br>
+    {{ order.shipping_country }}</p>
+
+    <p style="font-size:0.8125rem; color:#78716c;">Questions? Reply to this email — we're happy to help.</p>
+  </div>
+  <div class="footer">Lora's Treasures &bull; Thank you for your order!</div>
+</div>
+</body>
+</html>

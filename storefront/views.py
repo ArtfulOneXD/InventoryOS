@@ -1,33 +1,54 @@
 import json
+import re
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
-from django.db.models import Prefetch
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count, Prefetch, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
+from django.views.decorators.http import require_POST
+from django.utils.decorators import method_decorator
 
-from catalog.models import Category, Product, ProductStatus, ProductVariant
+from catalog.models import Category, Product, ProductStatus, ProductVariant, Review
 
-from .cart import cart_item_count, get_cart, save_cart
+from .cart import cart_item_count, get_cart, save_cart, get_wishlist, save_wishlist, is_in_wishlist
+from .rate_limit import is_rate_limited, rate_limit_key
 
 
 # ── Public catalog views ──────────────────────────────────────────────────────
+
+def _storefront_product_queryset():
+    return (
+        Product.objects.filter(status=ProductStatus.ACTIVE)
+        .select_related("category", "inventory_item")
+        .prefetch_related(
+            "images",
+            Prefetch(
+                "variants",
+                queryset=ProductVariant.objects.filter(is_active=True).select_related("inventory_item"),
+                to_attr="active_variants",
+            ),
+            Prefetch(
+                "reviews",
+                queryset=Review.objects.filter(is_approved=True).order_by("-created_at"),
+                to_attr="_approved_reviews",
+            ),
+        )
+        .annotate(
+            review_count=Count("reviews", filter=Q(reviews__is_approved=True), distinct=True),
+            average_rating=Avg("reviews__rating", filter=Q(reviews__is_approved=True)),
+        )
+    )
+
 
 class HomeView(View):
     template_name = "storefront/home.html"
 
     def get(self, request):
         products = (
-            Product.objects.filter(status=ProductStatus.ACTIVE)
-            .select_related("category", "inventory_item")
-            .prefetch_related(
-                "images",
-                Prefetch(
-                    "variants",
-                    queryset=ProductVariant.objects.filter(is_active=True).select_related("inventory_item"),
-                    to_attr="active_variants",
-                ),
-            )
+            _storefront_product_queryset()
             .order_by("-created_at")[:8]
         )
         return render(request, self.template_name, {"products": products})
@@ -36,77 +57,138 @@ class HomeView(View):
 class ShopView(View):
     template_name = "storefront/shop.html"
 
+    @staticmethod
+    def _option_type_parts(option_type: str) -> set[str]:
+        raw = (option_type or "").strip().lower()
+        if not raw:
+            return set()
+        return {
+            part.strip()
+            for part in re.split(r"/|,|&|\band\b", raw)
+            if part.strip()
+        }
+
+    def _variant_matches_dimension(self, product: Product, variant: ProductVariant, dimension: str) -> bool:
+        option_parts = self._option_type_parts(variant.option_type or product.option_name)
+        return dimension.lower() in option_parts
+
+    def _product_matches_dimension(self, product: Product, dimension: str, value: str) -> bool:
+        desired = value.strip().casefold()
+        if not desired:
+            return True
+
+        for variant in getattr(product, "active_variants", []):
+            label = (variant.option_label or "").strip()
+            if not label:
+                continue
+            if self._variant_matches_dimension(product, variant, dimension) and label.casefold() == desired:
+                return True
+
+        fallback_value = getattr(product, dimension.lower(), "").strip()
+        return bool(fallback_value and fallback_value.casefold() == desired)
+
+    def _collect_dimension_options(self, products: list[Product], dimension: str) -> list[str]:
+        options_by_key: dict[str, str] = {}
+
+        for product in products:
+            for variant in getattr(product, "active_variants", []):
+                label = (variant.option_label or "").strip()
+                if not label or not self._variant_matches_dimension(product, variant, dimension):
+                    continue
+                options_by_key.setdefault(label.casefold(), label)
+
+            fallback_value = getattr(product, dimension.lower(), "").strip()
+            if fallback_value:
+                options_by_key.setdefault(fallback_value.casefold(), fallback_value)
+
+        return [options_by_key[key] for key in sorted(options_by_key)]
+
     def get(self, request):
-        qs = (
-            Product.objects.filter(status=ProductStatus.ACTIVE)
-            .select_related("category", "inventory_item")
-            .prefetch_related(
-                "images",
-                Prefetch(
-                    "variants",
-                    queryset=ProductVariant.objects.filter(is_active=True).select_related("inventory_item"),
-                    to_attr="active_variants",
-                ),
-            )
-            .order_by("title")
-        )
+        qs = _storefront_product_queryset().order_by("title")
 
         search = request.GET.get("search", "").strip()
         category_slug = request.GET.get("category", "").strip()
         color_filter = request.GET.get("color", "").strip()
         size_filter = request.GET.get("size", "").strip()
+        sort = request.GET.get("sort", "name").strip()
+
+        try:
+            price_min = Decimal(request.GET.get("price_min", "")) if request.GET.get("price_min") else None
+        except Exception:
+            price_min = None
+        try:
+            price_max = Decimal(request.GET.get("price_max", "")) if request.GET.get("price_max") else None
+        except Exception:
+            price_max = None
 
         if search:
             qs = qs.filter(title__icontains=search)
         if category_slug:
             qs = qs.filter(category__slug=category_slug)
-        if color_filter:
-            qs = qs.filter(
-                variants__is_active=True,
-                variants__option_type__iexact="Color",
-                variants__option_label__iexact=color_filter,
-            ).distinct()
-        if size_filter:
-            qs = qs.filter(
-                variants__is_active=True,
-                variants__option_type__iexact="Size",
-                variants__option_label__iexact=size_filter,
-            ).distinct()
-
         categories = (
             Category.objects.filter(products__status=ProductStatus.ACTIVE)
             .distinct()
             .order_by("name")
         )
 
-        active_variant_base = ProductVariant.objects.filter(
-            product__status=ProductStatus.ACTIVE,
-            is_active=True,
-        )
-        colors = (
-            active_variant_base.filter(option_type__iexact="Color")
-            .exclude(option_label="")
-            .values_list("option_label", flat=True)
-            .distinct()
-            .order_by("option_label")
-        )
-        sizes = (
-            active_variant_base.filter(option_type__iexact="Size")
-            .exclude(option_label="")
-            .values_list("option_label", flat=True)
-            .distinct()
-            .order_by("option_label")
-        )
+        base_products = list(qs)
+        colors = self._collect_dimension_options(base_products, "color")
+        sizes = self._collect_dimension_options(base_products, "size")
+
+        products = [
+            product
+            for product in base_products
+            if self._product_matches_dimension(product, "color", color_filter)
+            and self._product_matches_dimension(product, "size", size_filter)
+            and (price_min is None or product.price >= price_min)
+            and (price_max is None or product.price <= price_max)
+        ]
+
+        if sort == "newest":
+            products.sort(key=lambda product: product.created_at, reverse=True)
+        elif sort == "price_low":
+            products.sort(key=lambda product: product.price)
+        elif sort == "price_high":
+            products.sort(key=lambda product: product.price, reverse=True)
+        else:
+            sort = "name"
+            products.sort(key=lambda product: product.title.casefold())
+
+        price_presets = [
+            ("Under $50", "", "50"),
+            ("$50–$100", "50", "100"),
+            ("$100–$200", "100", "200"),
+            ("$200+", "200", ""),
+        ]
+        paginator = Paginator(products, 24)
+        page_obj = paginator.get_page(request.GET.get("page"))
+
+        query_params = request.GET.copy()
+        query_params.pop("page", None)
+        preserved_query = query_params.urlencode()
 
         return render(request, self.template_name, {
-            "products": qs,
+            "products": page_obj.object_list,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "preserved_query": preserved_query,
             "categories": categories,
             "search": search,
             "category_slug": category_slug,
             "color_filter": color_filter,
             "size_filter": size_filter,
-            "colors": list(colors),
-            "sizes": list(sizes),
+            "sort": sort,
+            "sort_options": [
+                ("name", "Name"),
+                ("newest", "Newest"),
+                ("price_low", "Price: Low to High"),
+                ("price_high", "Price: High to Low"),
+            ],
+            "colors": colors,
+            "sizes": sizes,
+            "price_min": str(price_min) if price_min is not None else "",
+            "price_max": str(price_max) if price_max is not None else "",
+            "price_presets": price_presets,
         })
 
 
@@ -128,12 +210,21 @@ class ProductDetailView(View):
         ordered.extend(rest)
         return ordered, primary
 
+    @staticmethod
+    def _related_products(product):
+        if not product.category_id:
+            return []
+        return list(
+            _storefront_product_queryset()
+            .filter(category_id=product.category_id)
+            .exclude(pk=product.pk)
+            .order_by("?")[:4]
+        )
+
     def get(self, request, slug):
         product = get_object_or_404(
-            Product.objects.select_related("category", "inventory_item")
-            .prefetch_related("images", "variants__inventory_item"),
+            _storefront_product_queryset().prefetch_related("variants__inventory_item"),
             slug=slug,
-            status=ProductStatus.ACTIVE,
         )
 
         all_images = list(product.images.all())
@@ -176,8 +267,11 @@ class ProductDetailView(View):
                 )
                 qty = 0
 
+            related = self._related_products(product)
+            wishlist = get_wishlist(request)
             return render(request, self.template_name, {
                 "product": product,
+                "approved_reviews": product.approved_reviews,
                 "qty_available": qty,
                 "product_images": ordered_images,
                 "primary_image": primary_image,
@@ -185,6 +279,8 @@ class ProductDetailView(View):
                 "default_variant": default_variant,
                 "has_named_variants": True,
                 "variants_json": json.dumps(variants_json),
+                "related_products": related,
+                "default_variant_in_wishlist": is_in_wishlist(request, str(default_variant.pk)) if default_variant else False,
             })
 
         else:
@@ -198,8 +294,10 @@ class ProductDetailView(View):
             listing_images = [img for img in all_images if img.is_active_listing]
             ordered_images, primary_image = self._order_images(listing_images)
 
+            related = self._related_products(product)
             return render(request, self.template_name, {
                 "product": product,
+                "approved_reviews": product.approved_reviews,
                 "qty_available": qty,
                 "product_images": ordered_images,
                 "primary_image": primary_image,
@@ -207,6 +305,8 @@ class ProductDetailView(View):
                 "default_variant": default_variant,
                 "has_named_variants": False,
                 "variants_json": "{}",
+                "related_products": related,
+                "default_variant_in_wishlist": is_in_wishlist(request, str(default_variant.pk)) if default_variant else False,
             })
 
 
@@ -409,3 +509,214 @@ class RemoveFromCartView(View):
         save_cart(request, cart)
         messages.success(request, f'"{title}" removed from cart.')
         return redirect("storefront:cart")
+
+
+# ── Wishlist ──────────────────────────────────────────────────────────────────
+
+class WishlistView(View):
+    template_name = "storefront/wishlist.html"
+
+    def get(self, request):
+        wishlist_pks = get_wishlist(request)
+        items = []
+        if wishlist_pks:
+            variants = (
+                ProductVariant.objects.filter(pk__in=wishlist_pks, is_active=True)
+                .select_related("inventory_item")
+                .prefetch_related(
+                    Prefetch(
+                        "product",
+                        queryset=_storefront_product_queryset(),
+                    )
+                )
+                .filter(product__status=ProductStatus.ACTIVE)
+            )
+            for v in variants:
+                items.append({"variant": v, "product": v.product})
+        return render(request, self.template_name, {"items": items})
+
+
+@method_decorator(require_POST, name="dispatch")
+class WishlistToggleView(View):
+    def post(self, request, variant_id):
+        key = str(variant_id)
+        wishlist = get_wishlist(request)
+        if key in wishlist:
+            wishlist.discard(key)
+            in_wl = False
+        else:
+            wishlist.add(key)
+            in_wl = True
+        save_wishlist(request, wishlist)
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"in_wishlist": in_wl})
+        return redirect(request.META.get("HTTP_REFERER") or "storefront:shop")
+
+
+# ── Newsletter ────────────────────────────────────────────────────────────────
+
+@method_decorator(require_POST, name="dispatch")
+class NewsletterSubscribeView(View):
+    def post(self, request):
+        from .models import NewsletterSubscriber
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+        if is_rate_limited(rate_limit_key("newsletter", request), limit=5, window_seconds=3600):
+            msg = "Too many requests. Please try again later."
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": msg}, status=429)
+            messages.error(request, msg)
+            return redirect(request.META.get("HTTP_REFERER") or "storefront:home")
+
+        email = request.POST.get("email", "").strip().lower()
+
+        if not email or "@" not in email:
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": "Please enter a valid email address."})
+            messages.error(request, "Please enter a valid email address.")
+            return redirect(request.META.get("HTTP_REFERER") or "storefront:home")
+
+        _, created = NewsletterSubscriber.objects.get_or_create(email=email)
+        if created:
+            msg = "You're on the list! We'll be in touch."
+        else:
+            msg = "You're already subscribed — thank you!"
+
+        if is_ajax:
+            return JsonResponse({"ok": True, "message": msg})
+        messages.success(request, msg)
+        return redirect(request.META.get("HTTP_REFERER") or "storefront:home")
+
+
+# ── Back-in-stock alert ───────────────────────────────────────────────────────
+
+@method_decorator(require_POST, name="dispatch")
+class StockAlertView(View):
+    def post(self, request, variant_id):
+        from catalog.models import StockAlert
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+        if is_rate_limited(rate_limit_key("stock_alert", request), limit=10, window_seconds=3600):
+            msg = "Too many requests. Please try again later."
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": msg}, status=429)
+            messages.error(request, msg)
+            return redirect(request.META.get("HTTP_REFERER") or "storefront:shop")
+
+        email = request.POST.get("email", "").strip().lower()
+
+        if not email or "@" not in email:
+            msg = "Please enter a valid email address."
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": msg})
+            messages.error(request, msg)
+            return redirect(request.META.get("HTTP_REFERER") or "storefront:shop")
+
+        variant = get_object_or_404(ProductVariant, pk=variant_id, is_active=True)
+        _, created = StockAlert.objects.get_or_create(email=email, variant=variant)
+        if created:
+            msg = "Got it! We'll email you when it's back in stock."
+        else:
+            msg = "You're already on the notify list for this item."
+
+        if is_ajax:
+            return JsonResponse({"ok": True, "message": msg})
+        messages.success(request, msg)
+        return redirect(request.META.get("HTTP_REFERER") or "storefront:shop")
+
+
+# ── Buy Now ───────────────────────────────────────────────────────────────────
+
+@method_decorator(require_POST, name="dispatch")
+class BuyNowView(View):
+    """Clear cart, add a single item, and redirect straight to checkout."""
+
+    def post(self, request, product_id):
+        product = get_object_or_404(
+            Product.objects.select_related("inventory_item")
+            .prefetch_related("variants__inventory_item"),
+            pk=product_id,
+            status=ProductStatus.ACTIVE,
+        )
+
+        variant_id = request.POST.get("variant_id", "").strip()
+        variant = None
+        if variant_id:
+            try:
+                variant = product.variants.get(pk=variant_id, is_active=True)
+            except ProductVariant.DoesNotExist:
+                pass
+        if variant is None:
+            variant = product.variants.filter(is_default=True, is_active=True).first()
+        if variant is None:
+            variant = product.variants.filter(is_active=True).first()
+        if variant is None:
+            messages.error(request, f'"{product.title}" is not available.')
+            return redirect("storefront:product_detail", slug=product.slug)
+
+        if variant.available_stock == 0:
+            messages.error(request, f'"{product.title}" is sold out.')
+            return redirect("storefront:product_detail", slug=product.slug)
+
+        title = product.title
+        if variant.option_label:
+            title = f"{product.title} — {variant.option_label}"
+
+        save_cart(request, {
+            str(variant.pk): {
+                "qty": 1,
+                "price": str(variant.price),
+                "title": title,
+                "product_id": str(product.pk),
+                "variant_id": str(variant.pk),
+                "option_label": variant.option_label,
+            }
+        })
+        return redirect("checkout")
+
+
+# ── Product reviews ───────────────────────────────────────────────────────────
+
+@method_decorator(require_POST, name="dispatch")
+class ReviewSubmitView(View):
+    def post(self, request, slug):
+        from catalog.models import Review
+        product = get_object_or_404(Product, slug=slug, status=ProductStatus.ACTIVE)
+
+        display_name = request.POST.get("display_name", "").strip()
+        email = request.POST.get("email", "").strip().lower()
+        body = request.POST.get("body", "").strip()
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+        try:
+            rating = int(request.POST.get("rating", 0))
+            if not (1 <= rating <= 5):
+                raise ValueError
+        except (ValueError, TypeError):
+            msg = "Please select a rating from 1 to 5 stars."
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": msg})
+            messages.error(request, msg)
+            return redirect("storefront:product_detail", slug=slug)
+
+        if not display_name or not email or "@" not in email or not body:
+            msg = "Please fill in all required fields."
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": msg})
+            messages.error(request, msg)
+            return redirect("storefront:product_detail", slug=slug)
+
+        Review.objects.create(
+            product=product,
+            display_name=display_name,
+            email=email,
+            rating=rating,
+            body=body,
+            is_approved=False,
+        )
+
+        msg = "Thank you for your review! It will appear once approved."
+        if is_ajax:
+            return JsonResponse({"ok": True, "message": msg})
+        messages.success(request, msg)
+        return redirect("storefront:product_detail", slug=slug)

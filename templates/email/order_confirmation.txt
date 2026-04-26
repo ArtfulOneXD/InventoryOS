@@ -1,0 +1,23 @@
+Hi {{ order.customer_first_name }},
+
+Thank you for your order! Your payment has been confirmed and we're getting your piece ready.
+
+Order: {{ order.order_number }}
+
+ITEMS
+{% for item in order.items.all %}  {{ item.title_snapshot }} × {{ item.quantity }}  ${{ item.line_total }}
+{% endfor %}
+{% if order.discount_amount %}Discount ({{ order.discount_code_applied }}): -${{ order.discount_amount }}
+{% endif %}Total: ${{ order.total }}
+
+SHIPPING TO
+{{ order.customer_full_name }}
+{{ order.shipping_address_line1 }}{% if order.shipping_address_line2 %}
+{{ order.shipping_address_line2 }}{% endif %}
+{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}
+{{ order.shipping_country }}
+
+We'll be in touch once your order has shipped.
+
+With love,
+Lora's Treasures

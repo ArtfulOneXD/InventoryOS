@@ -3,7 +3,9 @@ from django.contrib.auth import update_session_auth_hash
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
+from catalog.models import ProductStatus, ProductVariant
 from orders.models import Order, OrderStatus
+from storefront.cart import get_cart, save_cart
 
 from .forms import AddressForm, ProfileForm
 
@@ -58,6 +60,81 @@ class OrderDetailView(CustomerRequiredMixin, View):
             user=request.user,
         )
         return render(request, self.template_name, {"order": order})
+
+
+class OrderReorderView(CustomerRequiredMixin, View):
+    def post(self, request, order_number):
+        order = get_object_or_404(
+            Order.objects.prefetch_related("items__product", "items__variant__product", "items__variant__inventory_item"),
+            order_number=order_number,
+            user=request.user,
+        )
+
+        cart = get_cart(request)
+        added_lines = 0
+        adjusted_items = []
+        unavailable_items = []
+
+        for item in order.items.all():
+            variant = item.variant
+            if (
+                variant is None
+                or not variant.is_active
+                or variant.product.status != ProductStatus.ACTIVE
+            ):
+                unavailable_items.append(item.title_snapshot)
+                continue
+
+            max_qty = 1 if variant.product.is_one_of_a_kind else variant.available_stock
+            if max_qty <= 0:
+                unavailable_items.append(item.title_snapshot)
+                continue
+
+            key = str(variant.pk)
+            existing_qty = int(cart.get(key, {}).get("qty", 0))
+            addable_qty = max(max_qty - existing_qty, 0)
+            if addable_qty <= 0:
+                adjusted_items.append(item.title_snapshot)
+                continue
+
+            quantity_to_add = min(item.quantity, addable_qty)
+            if quantity_to_add < item.quantity:
+                adjusted_items.append(item.title_snapshot)
+
+            title = variant.product.title
+            if variant.option_label:
+                title = f"{title} — {variant.option_label}"
+            cart[key] = {
+                "qty": existing_qty + quantity_to_add,
+                "price": str(variant.price),
+                "title": title,
+                "product_id": str(variant.product_id),
+                "variant_id": str(variant.pk),
+                "option_label": variant.option_label,
+            }
+            added_lines += 1
+
+        save_cart(request, cart)
+
+        if added_lines:
+            messages.success(
+                request,
+                f"{added_lines} item{'' if added_lines == 1 else 's'} added to your cart from order {order.order_number}.",
+            )
+        if adjusted_items:
+            messages.warning(
+                request,
+                "Some reorder quantities were adjusted to match current stock.",
+            )
+        if unavailable_items:
+            messages.warning(
+                request,
+                f"{len(unavailable_items)} item{'' if len(unavailable_items) == 1 else 's'} from this order are no longer available.",
+            )
+        if not added_lines and not adjusted_items and not unavailable_items:
+            messages.info(request, "There was nothing to add from this order.")
+
+        return redirect("storefront:cart")
 
 
 class ProfileView(CustomerRequiredMixin, View):

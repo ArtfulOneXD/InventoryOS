@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Back in Stock — {{ product.title }}</title>
+  <style>
+    body { margin: 0; padding: 0; background: #f4f3ee; font-family: 'Georgia', serif; color: #1c1917; }
+    .wrap { max-width: 480px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e8e3dc; }
+    .header { background: #1c1917; padding: 28px 36px; text-align: center; }
+    .header h1 { margin: 0; font-size: 20px; color: #fff; font-weight: 400; }
+    .body { padding: 32px 36px; text-align: center; }
+    .badge { display: inline-block; background: #f0fdf4; color: #16a34a; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 5px 12px; border-radius: 20px; font-family: sans-serif; margin-bottom: 16px; }
+    h2 { font-size: 22px; font-weight: 500; margin: 0 0 6px; }
+    p { font-family: sans-serif; font-size: 14px; color: #78716c; line-height: 1.6; margin: 0 0 24px; }
+    .btn { display: inline-block; background: #1c1917; color: #fff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-family: sans-serif; font-size: 14px; font-weight: 500; }
+    .footer { padding: 16px 36px 28px; text-align: center; font-family: sans-serif; font-size: 12px; color: #a8a29e; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>Lora's Treasures</h1>
+  </div>
+  <div class="body">
+    <span class="badge">Back in Stock</span>
+    <h2>{{ product.title }}{% if variant.option_label %} — {{ variant.option_label }}{% endif %}</h2>
+    <p>The piece you had your eye on is available again. These go fast — grab it before it's gone.</p>
+    <a href="{{ product.get_absolute_url }}" class="btn">Shop Now →</a>
+  </div>
+  <div class="footer">
+    You received this because you requested a back-in-stock notification.
+  </div>
+</div>
+</body>
+</html>

@@ -1,5 +1,5 @@
 {% extends "storefront/base.html" %}
-{% load cloudinary %}
+{% load cloudinary storefront_tags %}
 
 {% block title %}{{ product.title }} — Lora's Treasures{% endblock %}
 {% block nav_shop %}active{% endblock %}
@@ -121,9 +121,9 @@
                      onclick="openLightbox(this.dataset.full)"
                      title="Click to zoom">
                     {% if primary_image %}
-                        {% cloudinary primary_image.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover" id="main-product-img" %}
+                        {% cloudinary primary_image.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover" id="main-product-img" alt=product.title %}
                     {% elif product.image %}
-                        {% cloudinary product.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover" id="main-product-img" %}
+                        {% cloudinary product.image width=900 height=900 crop="fill" quality=85 fetch_format="auto" class="block w-full h-full object-cover" id="main-product-img" alt=product.title %}
                     {% else %}
                         <div class="w-full h-full flex items-center justify-center text-stone-400 text-xs tracking-widest uppercase">No image</div>
                     {% endif %}
@@ -155,6 +155,12 @@
                 {% endif %}
 
                 <h1 class="font-serif text-4xl font-medium leading-tight text-stone-900 mb-3">{{ product.title }}</h1>
+
+                {% if product.review_count_display %}
+                <div class="mb-3">
+                    {% include "storefront/_rating_summary.html" with product=product %}
+                </div>
+                {% endif %}
 
                 <p class="text-2xl font-semibold text-stone-900 mb-5" id="product-price">
                     ${{ default_variant.price|default:product.price }}
@@ -207,7 +213,7 @@
                     This option is sold out, but you can still view the photos.
                 </p>
 
-                {# Add to cart #}
+                {# Wishlist + Add to cart #}
                 <div id="cart-form-wrap" class="mb-6">
                 {% if has_named_variants and default_variant %}
                 <form method="post" action="{% url 'storefront:cart_add' product.pk %}">
@@ -237,6 +243,16 @@
                         >{% if qty_available <= 0 %}Sold Out{% else %}Add to Cart{% endif %}</button>
                     </div>
                 </form>
+                {% if qty_available > 0 %}
+                <form method="post" action="{% url 'storefront:buy_now' product.pk %}" class="mt-3" id="buy-now-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="variant_id" id="buy-now-variant-input" value="{{ default_variant.pk|default:'' }}">
+                    <button type="submit"
+                            class="w-full inline-flex items-center justify-center px-8 py-2.5 border-2 border-stone-900 text-stone-900 text-sm font-medium tracking-wide rounded-lg hover:bg-stone-100 transition-all duration-200 active:scale-[0.98]">
+                        Buy Now
+                    </button>
+                </form>
+                {% endif %}
                 {% elif not product.is_sold_out %}
                 <form method="post" action="{% url 'storefront:cart_add' product.pk %}">
                     {% csrf_token %}
@@ -262,12 +278,93 @@
                         </button>
                     </div>
                 </form>
+                <form method="post" action="{% url 'storefront:buy_now' product.pk %}" class="mt-3" id="buy-now-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="variant_id" id="buy-now-variant-input" value="{{ default_variant.pk|default:'' }}">
+                    <button type="submit"
+                            class="w-full inline-flex items-center justify-center px-8 py-2.5 border-2 border-stone-900 text-stone-900 text-sm font-medium tracking-wide rounded-lg hover:bg-stone-100 transition-all duration-200 active:scale-[0.98]">
+                        Buy Now
+                    </button>
+                </form>
                 {% else %}
                 <button id="add-to-cart-btn" disabled
                         class="inline-flex items-center justify-center px-8 py-2.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg opacity-40 cursor-not-allowed">
                     Sold Out
                 </button>
                 {% endif %}
+                </div>
+
+                {# Wishlist button #}
+                {% if default_variant %}
+                <form method="post" action="{% url 'storefront:wishlist_toggle' default_variant.pk %}" class="mb-4" id="wishlist-form">
+                    {% csrf_token %}
+                    <button type="submit" id="wishlist-btn"
+                            class="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150 bg-transparent border-none cursor-pointer p-0">
+                        <svg id="wishlist-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                             fill="{% if default_variant_in_wishlist %}#1c1917{% else %}none{% endif %}"
+                             stroke="#1c1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                        </svg>
+                        <span id="wishlist-label">{% if default_variant_in_wishlist %}Saved to Wishlist{% else %}Save to Wishlist{% endif %}</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                {# Social sharing #}
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="text-[11px] font-semibold tracking-widest uppercase text-stone-400">Share:</span>
+                    {# Pinterest Save button #}
+                    {% if primary_image %}
+                    <a href="https://pinterest.com/pin/create/button/?url={{ request.build_absolute_uri }}&media={{ primary_image.image.url|urlencode }}&description={{ product.title|urlencode }}"
+                       target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-red-600 transition-colors duration-150">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>
+                        Pin it
+                    </a>
+                    {% endif %}
+                    {# Web Share API #}
+                    <button id="share-btn" type="button"
+                            class="hidden inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 transition-colors duration-150">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        Share
+                    </button>
+                </div>
+
+                {# Back-in-stock alert (sold out items only) #}
+                <div id="stock-alert-wrap" {% if qty_available > 0 %}class="hidden"{% endif %}>
+                    <div class="bg-cream-100 border border-cream-300 rounded-xl p-4 mb-6">
+                        <p class="text-sm font-medium text-stone-700 mb-2">Notify me when it's back in stock</p>
+                        <form id="stock-alert-form" class="flex gap-2" data-variant-id="{{ default_variant.pk|default:'' }}">
+                            {% csrf_token %}
+                            <input type="email" name="email" placeholder="your@email.com" required
+                                   class="flex-1 px-3 py-2 text-sm border border-cream-300 rounded-lg bg-white focus:outline-none focus:border-stone-400 transition-all duration-150">
+                            <button type="submit"
+                                    class="px-4 py-2 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200 whitespace-nowrap">
+                                Notify Me
+                            </button>
+                        </form>
+                        <p id="stock-alert-msg" class="mt-2 text-xs text-stone-500 hidden"></p>
+                    </div>
+                </div>
+
+                {# Trust signals #}
+                <div class="flex flex-col gap-2.5 mb-6 py-4 border-t border-b border-cream-200">
+                    <div class="flex items-center gap-2.5 text-sm text-stone-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-stone-400"><rect width="16" height="13" x="1" y="9" rx="2"/><path d="M22 9V7a2 2 0 0 0-2-2H4L2 9"/><path d="m22 9-10 7L2 9"/></svg>
+                        Free shipping on orders over $75
+                    </div>
+                    <div class="flex items-center gap-2.5 text-sm text-stone-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-stone-400"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        Returns accepted within 14 days
+                    </div>
+                    <div class="flex items-center gap-2.5 text-sm text-stone-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-stone-400"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        Secure checkout via Stripe &amp; PayPal
+                    </div>
+                    <div class="flex items-center gap-2.5 text-sm text-stone-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-stone-400"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                        Handmade with love, one piece at a time
+                    </div>
                 </div>
 
                 {# Product details #}
@@ -296,7 +393,182 @@
                 </div>
                 {% endif %}
 
+                <button type="button" onclick="document.getElementById('size-guide-modal').classList.remove('hidden')"
+                        class="mt-5 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 transition-colors duration-150 underline underline-offset-2 decoration-cream-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                    Size Guide
+                </button>
+
             </div>
+        </div>
+    </div>
+</section>
+
+{# ── Size Guide Modal ── #}
+<div id="size-guide-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.55);">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-8 relative">
+        <button onclick="document.getElementById('size-guide-modal').classList.add('hidden')"
+                class="absolute top-4 right-5 text-stone-400 hover:text-stone-900 text-lg leading-none transition-colors duration-150"
+                aria-label="Close">&#x2715;</button>
+        <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-2">Jewelry</p>
+        <h2 class="font-serif text-2xl font-medium text-stone-900 mb-6">Size Guide</h2>
+
+        <div class="mb-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-stone-400 mb-3">Ring Sizes</p>
+            <table class="w-full text-sm border-collapse">
+                <thead><tr class="border-b border-cream-300"><th class="text-left pb-2 font-medium text-stone-500">US</th><th class="text-left pb-2 font-medium text-stone-500">Diameter (mm)</th><th class="text-left pb-2 font-medium text-stone-500">Circumference (mm)</th></tr></thead>
+                <tbody class="text-stone-600">
+                    <tr class="border-b border-cream-100"><td class="py-1.5">5</td><td>15.7</td><td>49.3</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">6</td><td>16.5</td><td>51.9</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">7</td><td>17.3</td><td>54.4</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">8</td><td>18.2</td><td>57.2</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">9</td><td>19.0</td><td>59.7</td></tr>
+                    <tr><td class="py-1.5">10</td><td>19.8</td><td>62.1</td></tr>
+                </tbody>
+            </table>
+            <p class="text-xs text-stone-400 mt-2">To measure your ring size, wrap a strip of paper around your finger and measure the circumference in mm.</p>
+        </div>
+
+        <div class="mb-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-stone-400 mb-3">Bracelet Sizing</p>
+            <table class="w-full text-sm border-collapse">
+                <thead><tr class="border-b border-cream-300"><th class="text-left pb-2 font-medium text-stone-500">Size</th><th class="text-left pb-2 font-medium text-stone-500">Wrist (in)</th><th class="text-left pb-2 font-medium text-stone-500">Bracelet Length (in)</th></tr></thead>
+                <tbody class="text-stone-600">
+                    <tr class="border-b border-cream-100"><td class="py-1.5">XS / S</td><td>5.5 – 6.5"</td><td>7"</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">M</td><td>6.5 – 7"</td><td>7.5"</td></tr>
+                    <tr><td class="py-1.5">L / XL</td><td>7 – 8"</td><td>8"</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-stone-400 mb-3">Necklace Lengths</p>
+            <table class="w-full text-sm border-collapse">
+                <thead><tr class="border-b border-cream-300"><th class="text-left pb-2 font-medium text-stone-500">Length</th><th class="text-left pb-2 font-medium text-stone-500">Style</th></tr></thead>
+                <tbody class="text-stone-600">
+                    <tr class="border-b border-cream-100"><td class="py-1.5">14"</td><td>Choker (sits above collarbone)</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">16"</td><td>Collar (at collarbone)</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">18"</td><td>Princess (most popular)</td></tr>
+                    <tr class="border-b border-cream-100"><td class="py-1.5">20"</td><td>Matinee (below collarbone)</td></tr>
+                    <tr><td class="py-1.5">24"+</td><td>Opera / Rope</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{# ── Related products ── #}
+{% if related_products %}
+<section class="py-16 border-t border-cream-200 px-5 sm:px-8">
+    <div class="max-w-6xl mx-auto">
+        <div class="mb-8">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">You May Also Like</p>
+            <h2 class="font-serif text-2xl font-medium text-stone-900">More from {{ product.category.name|default:"the Collection" }}</h2>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {% for rp in related_products %}
+            <a href="{% url 'storefront:product_detail' rp.slug %}"
+               class="product-card group block bg-white border border-cream-300 rounded-xl overflow-hidden hover:shadow-hover hover:-translate-y-0.5 transition-all duration-300 text-current no-underline">
+                <div class="aspect-square overflow-hidden bg-cream-200 relative">
+                    {% include "storefront/_product_card_image.html" with product=rp %}
+                    {% if rp.is_sold_out %}
+                    <span class="absolute top-2 left-2 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">Sold Out</span>
+                    {% endif %}
+                </div>
+                <div class="p-3.5">
+                    <p class="text-sm font-medium text-stone-900 leading-snug mb-1">{{ rp.title }}</p>
+                    {% include "storefront/_rating_summary.html" with product=rp %}
+                    <p class="text-sm font-semibold text-stone-900">${{ rp.price }}</p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{# ── Reviews ── #}
+<section class="py-16 border-t border-cream-200 px-5 sm:px-8">
+    <div class="max-w-6xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-12">
+
+            {# Reviews list #}
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Customer Reviews</p>
+                <h2 class="font-serif text-2xl font-medium text-stone-900 mb-8">What people are saying</h2>
+
+                {% if approved_reviews %}
+                <div class="flex items-center gap-3 text-sm text-stone-500 mb-8">
+                    <span class="text-amber-500">★</span>
+                    <span class="font-medium text-stone-700">{{ product.average_rating_display|floatformat:1 }}</span>
+                    <span>{{ product.review_count_display }} review{{ product.review_count_display|pluralize }}</span>
+                </div>
+                <div class="space-y-6">
+                    {% for review in approved_reviews %}
+                    <div class="pb-6 border-b border-cream-200 last:border-0">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-sm font-semibold text-stone-900">{{ review.display_name }}</span>
+                            <span class="text-stone-300">·</span>
+                            <span class="text-xs text-stone-400">{{ review.created_at|date:"M j, Y" }}</span>
+                        </div>
+                        <div class="flex gap-0.5 mb-2">
+                            {% for i in "12345" %}
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
+                                 fill="{% if forloop.counter <= review.rating %}#f59e0b{% else %}#e7e5e4{% endif %}"
+                                 class="shrink-0">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                            </svg>
+                            {% endfor %}
+                        </div>
+                        <p class="text-sm text-stone-600 leading-relaxed">{{ review.body }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-sm text-stone-400">No reviews yet. Be the first to share your thoughts!</p>
+                {% endif %}
+            </div>
+
+            {# Leave a review form #}
+            <div>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Write a Review</p>
+                <h3 class="font-serif text-xl font-medium text-stone-900 mb-5">Share your experience</h3>
+
+                <form id="review-form" class="space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-sm font-medium text-stone-800 mb-1.5">Your Name</label>
+                        <input type="text" name="display_name" required placeholder="Jane D."
+                               class="w-full px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-400 transition-all duration-150">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-stone-800 mb-1.5">Email <span class="text-stone-400 font-normal">(not published)</span></label>
+                        <input type="email" name="email" required placeholder="you@example.com"
+                               class="w-full px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-400 transition-all duration-150">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-stone-800 mb-2">Rating</label>
+                        <div class="flex gap-1.5" id="star-picker">
+                            {% for i in "12345" %}
+                            <button type="button" data-star="{{ forloop.counter }}"
+                                    class="star-btn text-2xl text-cream-300 hover:text-amber-400 transition-colors duration-100 leading-none">★</button>
+                            {% endfor %}
+                        </div>
+                        <input type="hidden" name="rating" id="rating-input" value="">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-stone-800 mb-1.5">Your Review</label>
+                        <textarea name="body" required rows="4" placeholder="I loved the quality and craftsmanship…"
+                                  class="w-full px-3 py-2 border border-cream-300 rounded-lg text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-400 transition-all duration-150 resize-vertical"></textarea>
+                    </div>
+                    <p id="review-msg" class="text-sm hidden"></p>
+                    <button type="submit"
+                            class="w-full px-6 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                        Submit Review
+                    </button>
+                </form>
+            </div>
+
         </div>
     </div>
 </section>
@@ -502,6 +774,140 @@
     }
 
     window.selectVariant = selectVariant;
+}());
+
+// ── Wishlist toggle ────────────────────────────────────────────────────────────
+(function () {
+    var form = document.getElementById('wishlist-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var csrf = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+        fetch(form.action, {
+            method: 'POST',
+            headers: {'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest'},
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            var icon  = document.getElementById('wishlist-icon');
+            var label = document.getElementById('wishlist-label');
+            if (data.in_wishlist) {
+                icon.setAttribute('fill', '#1c1917');
+                label.textContent = 'Saved to Wishlist';
+            } else {
+                icon.setAttribute('fill', 'none');
+                label.textContent = 'Save to Wishlist';
+            }
+        });
+    });
+}());
+
+// ── Back-in-stock alert ────────────────────────────────────────────────────────
+(function () {
+    var form = document.getElementById('stock-alert-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var variantId = form.dataset.variantId;
+        var email     = form.querySelector('[name="email"]').value;
+        var csrf      = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+        var msg       = document.getElementById('stock-alert-msg');
+
+        fetch('/stock-alert/' + variantId + '/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: 'email=' + encodeURIComponent(email),
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            msg.textContent = data.message;
+            msg.className = 'mt-2 text-xs ' + (data.ok ? 'text-green-600' : 'text-red-600');
+            msg.classList.remove('hidden');
+            if (data.ok) form.querySelector('[name="email"]').value = '';
+        });
+    });
+
+    // Update the form's variant-id when the user selects a different variant.
+    var origSelect = window.selectVariant;
+    if (origSelect) {
+        window.selectVariant = function (variantId) {
+            origSelect(variantId);
+            form.dataset.variantId = variantId;
+            // Update wishlist form action too.
+            var wf = document.getElementById('wishlist-form');
+            if (wf) wf.action = wf.action.replace(/\/wishlist\/toggle\/[^/]+\//, '/wishlist/toggle/' + variantId + '/');
+            // Update buy now hidden input too.
+            var bn = document.getElementById('buy-now-variant-input');
+            if (bn) bn.value = variantId;
+        };
+    }
+}());
+
+// ── Web Share API ──────────────────────────────────────────────────────────────
+(function () {
+    var btn = document.getElementById('share-btn');
+    if (!btn || !navigator.share) return;
+    btn.classList.remove('hidden');
+    btn.addEventListener('click', function () {
+        navigator.share({
+            title: '{{ product.title|escapejs }}',
+            text: '{{ product.title|escapejs }} — Lora\'s Treasures',
+            url: window.location.href,
+        }).catch(function () {});
+    });
+}());
+
+// ── Star picker + Review form ──────────────────────────────────────────────────
+(function () {
+    var stars   = document.querySelectorAll('.star-btn');
+    var ratingIn = document.getElementById('rating-input');
+    var form    = document.getElementById('review-form');
+    var msgEl   = document.getElementById('review-msg');
+    var chosen  = 0;
+
+    function paintStars(n) {
+        stars.forEach(function (s, i) {
+            s.style.color = i < n ? '#f59e0b' : '';
+        });
+    }
+
+    stars.forEach(function (s) {
+        s.addEventListener('mouseover', function () { paintStars(parseInt(s.dataset.star, 10)); });
+        s.addEventListener('mouseleave', function () { paintStars(chosen); });
+        s.addEventListener('click', function () {
+            chosen = parseInt(s.dataset.star, 10);
+            ratingIn.value = chosen;
+            paintStars(chosen);
+        });
+    });
+
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!ratingIn.value) {
+            msgEl.textContent = 'Please select a star rating.';
+            msgEl.className = 'text-sm text-red-600';
+            msgEl.classList.remove('hidden');
+            return;
+        }
+        var data = new FormData(form);
+        fetch('{% url "storefront:review_submit" product.slug %}', {
+            method: 'POST',
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+            body: data,
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            msgEl.textContent = d.message;
+            msgEl.className = 'text-sm ' + (d.ok ? 'text-green-600' : 'text-red-600');
+            msgEl.classList.remove('hidden');
+            if (d.ok) { form.reset(); chosen = 0; paintStars(0); ratingIn.value = ''; }
+        });
+    });
 }());
 </script>
 

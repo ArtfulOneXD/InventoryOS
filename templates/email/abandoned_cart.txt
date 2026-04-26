@@ -1,0 +1,16 @@
+You left something behind at Lora's Treasures
+
+Hi there,
+
+You were so close! Here's what's waiting in your cart:
+
+{% for item in cart_items %}  {{ item.title }}{% if item.option_label %} — {{ item.option_label }}{% endif %} x{{ item.qty }} — ${{ item.price }}
+{% endfor %}
+
+These pieces are handcrafted and one-of-a-kind — availability isn't guaranteed!
+
+Return to shop: {{ shop_url }}
+
+---
+Lora's Treasures
+To unsubscribe: {{ unsubscribe_url }}

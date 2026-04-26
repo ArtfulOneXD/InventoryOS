@@ -1,19 +1,42 @@
 {% extends "storefront/base.html" %}
 
-{% block title %}Order Confirmed — Lora's Treasures{% endblock %}
+{% block title %}
+{% if payment_confirmed %}
+Order Confirmed
+{% elif order %}
+Payment Pending
+{% else %}
+Order Status
+{% endif %}
+— Lora's Treasures
+{% endblock %}
 
 {% block content %}
 <section class="py-20 pb-28 px-5 text-center">
     <div class="max-w-lg mx-auto">
 
         {# Check mark #}
-        <div class="w-14 h-14 rounded-full bg-green-50 border border-green-100 flex items-center justify-center mx-auto mb-6 fade-up text-green-600 text-xl">
-            ✓
+        <div class="w-14 h-14 rounded-full {% if payment_confirmed %}bg-green-50 border-green-100 text-green-600{% else %}bg-amber-50 border-amber-100 text-amber-700{% endif %} border flex items-center justify-center mx-auto mb-6 fade-up text-xl">
+            {% if payment_confirmed %}✓{% else %}!{% endif %}
         </div>
 
-        <h1 class="font-serif text-4xl font-medium text-stone-900 mb-3 fade-up delay-1">Thank you!</h1>
+        <h1 class="font-serif text-4xl font-medium text-stone-900 mb-3 fade-up delay-1">
+            {% if payment_confirmed %}
+            Thank you!
+            {% elif order %}
+            Payment Pending
+            {% else %}
+            We're Verifying Your Order
+            {% endif %}
+        </h1>
         <p class="text-sm text-stone-500 leading-relaxed max-w-sm mx-auto mb-10 fade-up delay-2">
-            Your order has been placed. We'll send a confirmation once payment is verified.
+            {% if payment_confirmed %}
+            Your order has been placed and payment is confirmed.
+            {% elif order %}
+            Your order was created, but payment is still being confirmed. You can refresh this page in a moment.
+            {% else %}
+            We could not find a completed order yet. If you just paid, refresh this page shortly.
+            {% endif %}
         </p>
 
         {% if order %}
@@ -30,9 +53,32 @@
                 {% endfor %}
             </div>
 
-            <div class="flex justify-between items-center pt-4 mt-2 border-t border-cream-300">
+            <div class="pt-4 mt-2 border-t border-cream-300 text-sm text-stone-500 space-y-1.5">
+                <div class="flex justify-between items-center">
+                    <span>Subtotal</span>
+                    <span class="tabular-nums">${{ order.subtotal }}</span>
+                </div>
+                {% if order.discount_amount %}
+                <div class="flex justify-between items-center text-green-700">
+                    <span>Discount</span>
+                    <span class="tabular-nums">-${{ order.discount_amount }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between items-center">
+                    <span>Shipping</span>
+                    <span class="tabular-nums">{% if order.shipping_amount == 0 %}Free{% else %}${{ order.shipping_amount }}{% endif %}</span>
+                </div>
+                {% if order.tax_amount %}
+                <div class="flex justify-between items-center">
+                    <span>Tax</span>
+                    <span class="tabular-nums">${{ order.tax_amount }}</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="flex justify-between items-center pt-4 mt-4 border-t border-cream-300">
                 <span class="text-sm font-semibold text-stone-900">Total</span>
-                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.subtotal }}</span>
+                <span class="text-sm font-semibold text-stone-900 tabular-nums">${{ order.total }}</span>
             </div>
         </div>
         {% endif %}
@@ -43,6 +89,12 @@
         </a>
 
         {# Register prompt #}
+        {% if order and not payment_confirmed %}
+        <script>
+            setTimeout(function () { window.location.reload(); }, 5000);
+        </script>
+        {% endif %}
+
         {% if show_register_prompt %}
         <div id="register-prompt" class="mt-10 bg-white border border-cream-300 rounded-2xl p-6 text-left fade-up delay-4">
             <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Optional</p>

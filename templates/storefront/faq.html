@@ -1,0 +1,23 @@
+{% extends "storefront/info_layout.html" %}
+
+{% block info_title %}FAQ — Lora's Treasures{% endblock %}
+{% block info_eyebrow %}Help{% endblock %}
+{% block info_heading %}Frequently Asked Questions{% endblock %}
+{% block info_content %}
+<div>
+    <p class="font-medium text-stone-900">Are your pieces handmade?</p>
+    <p>Yes. Each piece is handmade in small batches, so slight variations are part of what makes them special.</p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Will I get the exact piece shown?</p>
+    <p>One-of-a-kind items are the exact item shown. For repeatable styles, there may be small handmade variations.</p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Can I check on my order without an account?</p>
+    <p>Yes. Use the <a href="{% url 'order_lookup' %}" class="underline underline-offset-2">order lookup page</a> with the email and order number from your confirmation email.</p>
+</div>
+<div>
+    <p class="font-medium text-stone-900">Do you accept custom requests?</p>
+    <p>Often, yes. Visit our custom orders page or email us with your idea.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "storefront/base.html" %}
+{% load cloudinary %}
+
+{% block title %}My Wishlist — Lora's Treasures{% endblock %}
+
+{% block content %}
+<section class="py-16 pb-24 px-5">
+    <div class="max-w-5xl mx-auto">
+
+        <div class="mb-10">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-2">Saved Items</p>
+            <h1 class="font-serif text-4xl font-medium text-stone-900">My Wishlist</h1>
+        </div>
+
+        {% if items %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {% for item in items %}
+            <div class="product-card group bg-white border border-cream-300 rounded-xl overflow-hidden hover:shadow-hover hover:-translate-y-0.5 transition-all duration-300 flex flex-col">
+
+                <a href="{% url 'storefront:product_detail' item.product.slug %}" class="block aspect-square overflow-hidden bg-cream-200 relative">
+                    {% include "storefront/_product_card_image.html" with product=item.product %}
+                    {% if item.variant.is_sold_out %}
+                    <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">Sold Out</span>
+                    {% endif %}
+                </a>
+
+                <div class="p-4 flex flex-col flex-1">
+                    <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ item.product.category.name|default:"" }}</p>
+                    <a href="{% url 'storefront:product_detail' item.product.slug %}"
+                       class="text-sm font-medium text-stone-900 leading-snug mb-1 hover:text-stone-600 transition-colors duration-150">
+                        {{ item.product.title }}{% if item.variant.option_label %} — {{ item.variant.option_label }}{% endif %}
+                    </a>
+                    {% include "storefront/_rating_summary.html" with product=item.product %}
+                    <p class="text-sm font-semibold text-stone-900 mb-3">${{ item.variant.price }}</p>
+
+                    <div class="mt-auto flex gap-2">
+                        {% if not item.variant.is_sold_out %}
+                        <form method="post" action="{% url 'storefront:cart_add' item.product.pk %}" class="flex-1">
+                            {% csrf_token %}
+                            <input type="hidden" name="variant_id" value="{{ item.variant.pk }}">
+                            <input type="hidden" name="quantity" value="1">
+                            <button type="submit"
+                                    class="w-full px-3 py-2 bg-stone-900 text-white text-xs font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                                Add to Cart
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="flex-1 flex items-center justify-center px-3 py-2 bg-cream-200 text-stone-400 text-xs font-medium rounded-lg">Sold Out</span>
+                        {% endif %}
+
+                        <form method="post" action="{% url 'storefront:wishlist_toggle' item.variant.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" title="Remove from wishlist"
+                                    class="p-2 border border-cream-300 rounded-lg text-stone-400 hover:text-red-500 hover:border-red-200 transition-all duration-150">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-10 text-center">
+            <a href="{% url 'storefront:shop' %}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 decoration-cream-300 hover:decoration-stone-400 transition-all duration-150">
+                Continue Shopping
+            </a>
+        </div>
+
+        {% else %}
+        <div class="text-center py-24">
+            <div class="w-14 h-14 rounded-full bg-cream-200 flex items-center justify-center mx-auto mb-5 text-stone-400">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </div>
+            <h2 class="font-serif text-2xl font-medium text-stone-900 mb-3">Your wishlist is empty</h2>
+            <p class="text-sm text-stone-500 mb-8">Browse the collection and save pieces you love.</p>
+            <a href="{% url 'storefront:shop' %}"
+               class="inline-flex items-center gap-2 px-6 py-3 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200">
+                Shop the Collection
+            </a>
+        </div>
+        {% endif %}
+
+    </div>
+</section>
+{% endblock %}

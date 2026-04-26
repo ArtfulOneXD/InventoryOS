@@ -1,0 +1,21 @@
+Your Order Has Shipped — {{ order.order_number }}
+
+Hi {{ order.customer_first_name }},
+
+Great news — your order is on its way!
+
+Order: {{ order.order_number }}{% if order.tracking_number %}
+Tracking Number: {{ order.tracking_number }}{% endif %}
+
+Items Ordered:
+{% for item in order.items.all %}  {{ item.title_snapshot }} × {{ item.quantity }} — ${{ item.line_total }}
+{% endfor %}
+Shipping To:
+{{ order.shipping_address_line1 }}{% if order.shipping_address_line2 %}
+{{ order.shipping_address_line2 }}{% endif %}
+{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_postal_code }}
+{{ order.shipping_country }}
+
+Questions? Reply to this email and we'll be happy to help.
+
+Thank you for shopping with Lora's Treasures!

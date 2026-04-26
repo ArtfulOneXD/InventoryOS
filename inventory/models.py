@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
@@ -38,6 +39,17 @@ class InventoryItem(BaseModel):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+        if self.product_id and self.variant_id and self.variant.product_id != self.product_id:
+            raise ValidationError({
+                "variant": "Inventory variant must belong to the selected product.",
+            })
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         if self.variant_id:
             return f"{self.variant.sku}: {self.quantity_available}"
@@ -47,7 +59,7 @@ class InventoryItem(BaseModel):
 
     @property
     def is_low_stock(self) -> bool:
-        return self.quantity_available <= self.low_stock_threshold
+        return 0 < self.quantity_available <= self.low_stock_threshold
 
 
 class InventoryReason(models.TextChoices):
@@ -97,7 +109,13 @@ class InventoryLedger(models.Model):
         blank=True,
         default="",
     )
-    order_id = models.UUIDField(null=True, blank=True)
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.SET_NULL,
+        related_name="inventory_ledger_entries",
+        null=True,
+        blank=True,
+    )
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

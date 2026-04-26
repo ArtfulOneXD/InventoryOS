@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>You left something behind</title>
+<style>
+  body { font-family: Georgia, serif; background: #faf9f7; color: #1c1917; margin: 0; padding: 0; }
+  .wrapper { max-width: 560px; margin: 40px auto; background: #ffffff; border: 1px solid #e8e3dc; border-radius: 12px; overflow: hidden; }
+  .header { background: #1c1917; padding: 28px 32px; text-align: center; }
+  .header h1 { color: #fff; font-size: 1.1rem; font-weight: 400; letter-spacing: 0.08em; margin: 0; }
+  .body { padding: 32px; }
+  .items-box { background: #faf9f7; border: 1px solid #e8e3dc; border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+  .item-row { display: flex; justify-content: space-between; font-size: 0.875rem; padding: 6px 0; border-bottom: 1px solid #f0ece6; }
+  .item-row:last-child { border-bottom: none; }
+  .btn { display: inline-block; padding: 12px 28px; background: #1c1917; color: #fff; text-decoration: none; border-radius: 8px; font-size: 0.875rem; font-weight: 600; margin: 20px 0; }
+  .footer { padding: 20px 32px; background: #faf9f7; text-align: center; font-size: 0.78rem; color: #a8a29e; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header"><h1>Lora's Treasures</h1></div>
+  <div class="body">
+    <p style="font-size:1.1rem; font-weight:600; margin-top:0;">You left something behind</p>
+    <p style="color:#57534e; font-size:0.875rem;">You were so close! Here's what's waiting in your cart:</p>
+
+    <div class="items-box">
+      {% for item in cart_items %}
+      <div class="item-row">
+        <span>{{ item.title }}{% if item.option_label %} — {{ item.option_label }}{% endif %} &times; {{ item.qty }}</span>
+        <span>${{ item.price }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <center><a href="{{ shop_url }}" class="btn">Return to Shop</a></center>
+
+    <p style="font-size:0.78rem; color:#a8a29e; margin-top:24px;">These pieces are handcrafted and one-of-a-kind — availability isn't guaranteed. Don't miss out!</p>
+  </div>
+  <div class="footer">
+    Lora's Treasures<br>
+    <a href="{{ unsubscribe_url }}" style="color:#a8a29e;">Unsubscribe</a>
+  </div>
+</div>
+</body>
+</html>

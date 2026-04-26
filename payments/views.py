@@ -11,11 +11,10 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 from orders.models import Order, OrderStatus
+from orders.views import ORDER_SESSION_KEY
 from payments.services import capture_paypal_order, create_paypal_order, mark_order_paid
 
 logger = logging.getLogger(__name__)
-
-ORDER_SESSION_KEY = "pending_order_id"
 
 
 def _json_error(detail: str, status: int = 400) -> JsonResponse:
@@ -108,8 +107,8 @@ class PayPalCreateOrderView(View):
         order = _get_session_order(request, provider="paypal")
         if order is None:
             return _json_error("No pending PayPal order found in this session.", status=404)
-        if order.status == OrderStatus.PAID and order.square_order_id:
-            return JsonResponse({"id": order.square_order_id})
+        if order.status == OrderStatus.PAID and order.provider_order_id:
+            return JsonResponse({"id": order.provider_order_id})
 
         payload = _load_json(request)
         if payload is None:

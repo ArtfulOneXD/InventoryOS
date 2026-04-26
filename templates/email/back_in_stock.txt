@@ -1,0 +1,8 @@
+Good news! An item on your notify list is back in stock.
+
+{{ product.title }}{% if variant.option_label %} — {{ variant.option_label }}{% endif %}
+
+Head to the shop to grab it before it sells out again.
+
+With love,
+Lora's Treasures

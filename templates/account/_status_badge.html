@@ -1,7 +1,9 @@
 {% comment %}Include with {% include "account/_status_badge.html" with status=order.status %}{% endcomment %}
 {% if status == "paid" %}<span class="status-badge badge-paid">Paid</span>
 {% elif status == "pending_payment" %}<span class="status-badge badge-pending">Pending</span>
+{% elif status == "shipped" %}<span class="status-badge badge-shipped">Shipped</span>
 {% elif status == "fulfilled" %}<span class="status-badge badge-fulfilled">Fulfilled</span>
+{% elif status == "refunded" %}<span class="status-badge badge-refunded">Refunded</span>
 {% elif status == "cancelled" %}<span class="status-badge badge-cancelled">Cancelled</span>
 {% elif status == "failed" %}<span class="status-badge badge-failed">Failed</span>
 {% else %}<span class="status-badge badge-cancelled">{{ status }}</span>

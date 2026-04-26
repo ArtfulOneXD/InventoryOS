@@ -13,7 +13,7 @@ def _validate_positive_quantity(quantity):
         raise InvalidStockQuantityError("Quantity must be a positive integer.")
 
 
-def _apply_stock_movement(product_id, delta, reason, actor, note="", sale_channel=""):
+def _apply_stock_movement(product_id, delta, reason, actor, note="", sale_channel="", order=None):
     with transaction.atomic():
         inventory_item = (
             InventoryItem.objects.select_for_update()
@@ -36,6 +36,7 @@ def _apply_stock_movement(product_id, delta, reason, actor, note="", sale_channe
             delta=delta,
             resulting_quantity=resulting_quantity,
             sale_channel=sale_channel,
+            order=order,
             note=note,
         )
 
@@ -90,15 +91,17 @@ def adjust_stock(product_id, delta, actor, note=""):
     )
 
 
-def _apply_stock_movement_for_variant(variant, delta, reason, actor, note="", sale_channel=""):
+def _apply_stock_movement_for_variant(variant, delta, reason, actor, note="", sale_channel="", order=None):
     """Identical to _apply_stock_movement but operates on a ProductVariant."""
+    previous_qty = None
     with transaction.atomic():
         inventory_item = (
             InventoryItem.objects.select_for_update()
             .get(variant=variant)
         )
 
-        resulting_quantity = inventory_item.quantity_available + delta
+        previous_qty = inventory_item.quantity_available
+        resulting_quantity = previous_qty + delta
         if resulting_quantity < 0:
             raise InsufficientStockError("Insufficient stock for requested adjustment.")
 
@@ -114,10 +117,58 @@ def _apply_stock_movement_for_variant(variant, delta, reason, actor, note="", sa
             delta=delta,
             resulting_quantity=resulting_quantity,
             sale_channel=sale_channel,
+            order=order,
             note=note,
         )
 
-        return inventory_item
+    # After the transaction commits, notify anyone waiting for this variant.
+    if delta > 0 and previous_qty == 0:
+        _send_back_in_stock_notifications(variant)
+
+    return inventory_item
+
+
+def _send_back_in_stock_notifications(variant) -> None:
+    """Email all pending StockAlert subscribers for a variant that just came back in stock."""
+    try:
+        from catalog.models import StockAlert
+        from django.conf import settings
+        from django.core.mail import EmailMultiAlternatives
+        from django.template.loader import render_to_string
+        from django.utils import timezone
+
+        pending = list(StockAlert.objects.filter(variant=variant, notified_at__isnull=True))
+        if not pending:
+            return
+
+        for alert in pending:
+            try:
+                context = {
+                    "variant": variant,
+                    "product": variant.product,
+                    "email": alert.email,
+                }
+                subject = f"Back in Stock: {variant.product.title}"
+                text_body = render_to_string("email/back_in_stock.txt", context)
+                html_body = render_to_string("email/back_in_stock.html", context)
+                msg = EmailMultiAlternatives(
+                    subject=subject,
+                    body=text_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[alert.email],
+                )
+                msg.attach_alternative(html_body, "text/html")
+                msg.send()
+                alert.notified_at = timezone.now()
+                alert.save(update_fields=["notified_at"])
+            except Exception:
+                logger.exception(
+                    "Failed to send back-in-stock email for variant %s to %s",
+                    variant.pk,
+                    alert.email,
+                )
+    except Exception:
+        logger.exception("Error in _send_back_in_stock_notifications for variant %s", variant.pk)
 
 
 def adjust_stock_variant(variant, delta, reason, actor=None, sale_channel=None, note=None):
@@ -157,6 +208,7 @@ def reduce_stock_for_order(order) -> list:
                     actor=None,
                     note=f"Order {order.order_number}",
                     sale_channel=SaleChannel.OTHER,
+                    order=order,
                 )
             else:
                 _apply_stock_movement(
@@ -166,6 +218,7 @@ def reduce_stock_for_order(order) -> list:
                     actor=None,
                     note=f"Order {order.order_number}",
                     sale_channel=SaleChannel.OTHER,
+                    order=order,
                 )
         except InsufficientStockError:
             msg = (

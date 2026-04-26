@@ -68,7 +68,7 @@ function getCookie(name) {
     return '';
 }
 
-const csrfToken = getCookie('csrftoken');
+const csrfToken = getCookie('csrftoken') || "{{ csrf_token }}";
 const errorBox = document.getElementById('paypal-error');
 
 function showError(message) {
