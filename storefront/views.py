@@ -1,6 +1,6 @@
 import json
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -13,7 +13,7 @@ from django.utils.decorators import method_decorator
 
 from catalog.models import Category, Product, ProductStatus, ProductVariant, Review
 
-from .cart import cart_item_count, get_cart, save_cart, get_wishlist, save_wishlist, is_in_wishlist
+from .cart import get_cart, save_cart, get_wishlist, save_wishlist, is_in_wishlist
 from .rate_limit import is_rate_limited, rate_limit_key
 
 
@@ -268,7 +268,6 @@ class ProductDetailView(View):
                 qty = 0
 
             related = self._related_products(product)
-            wishlist = get_wishlist(request)
             return render(request, self.template_name, {
                 "product": product,
                 "approved_reviews": product.approved_reviews,

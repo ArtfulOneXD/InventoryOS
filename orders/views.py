@@ -507,6 +507,19 @@ class OrderConfirmationView(View):
             Order.objects.prefetch_related("items"),
             order_number=order_number,
         )
+        # Guard against order number enumeration: only allow access if the
+        # visitor owns this session's pending order, or is the authenticated
+        # account holder, or is staff.
+        session_order_pk = request.session.get(ORDER_SESSION_KEY)
+        is_session_owner = session_order_pk == order.pk
+        is_account_owner = (
+            request.user.is_authenticated
+            and order.user is not None
+            and order.user_id == request.user.pk
+        )
+        if not (is_session_owner or is_account_owner or request.user.is_staff):
+            from django.http import Http404
+            raise Http404
         return render(request, self.template_name, {"order": order})
 
 

@@ -23,9 +23,14 @@ class SupplierAdmin(admin.ModelAdmin):
 class ProductImageAdmin(admin.ModelAdmin):
     list_display = ("product", "is_primary", "display_order", "created_at")
     readonly_fields = ("product", "image", "is_primary", "display_order", "alt_text", "created_at")
-    has_add_permission = lambda self, request: False
-    has_change_permission = lambda self, request, obj=None: False
-    has_delete_permission = lambda self, request, obj=None: False
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class ProductVariantInline(admin.TabularInline):

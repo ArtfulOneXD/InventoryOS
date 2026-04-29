@@ -13,7 +13,6 @@ from django.db import transaction
 from django.utils.html import strip_tags
 from django.utils.text import slugify
 
-from catalog.image_services import get_variant_cloudinary_folder
 from catalog.models import Category, Product, ProductImage, ProductStatus, ProductVariant, Supplier
 from inventory.models import InventoryItem
 

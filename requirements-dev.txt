@@ -1,0 +1,8 @@
+-r requirements.txt
+
+# Linting
+ruff>=0.4,<1
+
+# Testing
+pytest>=8,<9
+pytest-django>=4.8,<5

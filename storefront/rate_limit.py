@@ -21,8 +21,11 @@ def is_rate_limited(key: str, limit: int, window_seconds: int) -> bool:
 
 def rate_limit_key(prefix: str, request) -> str:
     """Build a cache key from the request IP + prefix."""
-    ip = (
-        request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
-        or request.META.get("REMOTE_ADDR", "unknown")
-    )
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if xff:
+        # Render (and most proxies) appends the real client IP as the rightmost
+        # entry. Taking the leftmost entry allows header spoofing by the client.
+        ip = xff.split(",")[-1].strip()
+    else:
+        ip = request.META.get("REMOTE_ADDR", "unknown")
     return f"rl:{prefix}:{ip}"

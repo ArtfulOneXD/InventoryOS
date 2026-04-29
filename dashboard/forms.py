@@ -2,8 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
-from catalog.models import Category, Product, ProductStatus, ProductVariant, Supplier
-from inventory.models import InventoryItem, InventoryReason, SaleChannel
+from catalog.models import Product, ProductStatus, ProductVariant
+from inventory.models import InventoryReason, SaleChannel
 
 
 class ProductForm(forms.ModelForm):

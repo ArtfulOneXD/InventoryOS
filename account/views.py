@@ -3,7 +3,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
-from catalog.models import ProductStatus, ProductVariant
+from catalog.models import ProductStatus
 from orders.models import Order, OrderStatus
 from storefront.cart import get_cart, save_cart
 

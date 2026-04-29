@@ -1,3 +1,10 @@
+## Health Stack
+
+- lint: ruff check .
+- test: python manage.py test
+- django-check: python manage.py check
+- deploy-check: DJANGO_SETTINGS_MODULE=config.settings.production python manage.py check --deploy
+- syntax: python3 -m py_compile (all .py)
 
 ## Skill routing
 
