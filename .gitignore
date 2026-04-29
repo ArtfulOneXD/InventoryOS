@@ -19,3 +19,4 @@ staticfiles/
 
 # Mac/Linux
 .DS_Store
+.gstack/
