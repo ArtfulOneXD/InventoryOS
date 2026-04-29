@@ -11,6 +11,8 @@ __pycache__/
 
 # Django
 db.sqlite3
+*_dev.sqlite3
+*_test.sqlite3
 *.log
 staticfiles/
 
