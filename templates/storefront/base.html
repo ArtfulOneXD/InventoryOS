@@ -318,31 +318,31 @@
             <div>
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Shop</p>
                 <ul class="space-y-2.5">
-                    <li><a href="{% url 'storefront:shop' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">All Jewelry</a></li>
-                    <li><a href="{% url 'storefront:shop' %}?category=necklaces" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Necklaces</a></li>
-                    <li><a href="{% url 'storefront:shop' %}?category=earrings" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Earrings</a></li>
-                    <li><a href="{% url 'storefront:shop' %}?category=bracelets" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Bracelets</a></li>
-                    <li><a href="{% url 'storefront:wishlist' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">My Wishlist</a></li>
+                    <li><a href="{% url 'storefront:shop' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">All Jewelry</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=necklaces" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Necklaces</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=earrings" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Earrings</a></li>
+                    <li><a href="{% url 'storefront:shop' %}?category=bracelets" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Bracelets</a></li>
+                    <li><a href="{% url 'storefront:wishlist' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">My Wishlist</a></li>
                 </ul>
             </div>
 
             <div>
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Help</p>
                 <ul class="space-y-2.5">
-                    <li><a href="{% url 'storefront:contact' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Contact Us</a></li>
-                    <li><a href="{% url 'order_lookup' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Track Your Order</a></li>
-                    <li><a href="{% url 'storefront:shipping_info' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Shipping Info</a></li>
-                    <li><a href="{% url 'storefront:returns' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Returns &amp; Exchanges</a></li>
-                    <li><a href="{% url 'storefront:faq' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">FAQ</a></li>
+                    <li><a href="{% url 'storefront:contact' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Contact Us</a></li>
+                    <li><a href="{% url 'order_lookup' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Track Your Order</a></li>
+                    <li><a href="{% url 'storefront:shipping_info' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Shipping Info</a></li>
+                    <li><a href="{% url 'storefront:returns' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Returns &amp; Exchanges</a></li>
+                    <li><a href="{% url 'storefront:faq' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">FAQ</a></li>
                 </ul>
             </div>
 
             <div>
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">About</p>
                 <ul class="space-y-2.5">
-                    <li><a href="{% url 'storefront:our_story' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Our Story</a></li>
-                    <li><a href="{% url 'storefront:materials_care' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Materials &amp; Care</a></li>
-                    <li><a href="{% url 'storefront:custom_orders' %}" class="text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Custom Orders</a></li>
+                    <li><a href="{% url 'storefront:our_story' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Our Story</a></li>
+                    <li><a href="{% url 'storefront:materials_care' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Materials &amp; Care</a></li>
+                    <li><a href="{% url 'storefront:custom_orders' %}" class="block py-1.5 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">Custom Orders</a></li>
                 </ul>
             </div>
 
@@ -371,8 +371,8 @@
         <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p class="text-xs text-stone-400">© {% now "Y" %} Lora's Treasures &nbsp;·&nbsp; Handmade with care</p>
             <div class="flex items-center gap-4">
-                <a href="{% url 'storefront:privacy_policy' %}" class="text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Privacy Policy</a>
-                <a href="{% url 'storefront:terms' %}" class="text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Terms of Service</a>
+                <a href="{% url 'storefront:privacy_policy' %}" class="py-1.5 text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Privacy Policy</a>
+                <a href="{% url 'storefront:terms' %}" class="py-1.5 text-xs text-stone-400 hover:text-stone-600 transition-colors duration-150">Terms of Service</a>
             </div>
         </div>
 
