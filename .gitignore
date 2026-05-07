@@ -28,3 +28,6 @@ theme_export__*/
 
 # Local images folder
 images/
+
+# Node (Tailwind build tooling)
+node_modules/

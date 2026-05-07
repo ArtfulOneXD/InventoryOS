@@ -1,0 +1,17 @@
+{
+  "name": "inventoryos",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "tailwindcss": "3"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "scripts": {
+    "tw:build": "tailwindcss -i static/css/main.css -o static/css/tailwind.css --minify",
+    "tw:watch": "tailwindcss -i static/css/main.css -o static/css/tailwind.css --watch"
+  }
+}
