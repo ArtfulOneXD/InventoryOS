@@ -47,38 +47,28 @@
         <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Shop by</p>
         <h2 class="font-serif text-2xl font-medium text-stone-900">Categories</h2>
     </div>
-    <div class="flex gap-3 px-4 py-2">
+    <div class="flex flex-wrap justify-center gap-4 px-6 py-3">
         {% for cat in categories %}
         {% with rep=cat.representative_image %}
         <a href="{% url 'storefront:shop' %}?category={{ cat.slug }}"
-           class="group relative fade-up flex-1 transition-transform duration-300 hover:-translate-y-1.5"
-           style="aspect-ratio:3/4; animation-delay: {{ forloop.counter0 }}0ms">
+           class="group relative fade-up transition-all duration-300 hover:-translate-y-1"
+           style="width: 130px; height: 80px; animation-delay: {{ forloop.counter0 }}0ms">
 
-            {# ── Gold bevel frame ── #}
-            <div class="absolute inset-0" style="
-                background: linear-gradient(145deg, #f2d060 0%, #a07828 28%, #e8c048 50%, #7a5818 72%, #c89030 88%, #654810 100%);
-                padding: 11px;
-                border-radius: 3px;
-                box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 2px 6px rgba(200,160,40,0.25),
-                            inset 0 1px 0 rgba(255,230,100,0.6), inset 0 -1px 0 rgba(50,25,0,0.5);
-                transition: box-shadow 0.3s;
-            ">
-                {# ── Cream mat ── #}
-                <div class="relative w-full h-full overflow-hidden" style="
-                    background: #f5ede0;
-                    box-shadow: inset 0 0 12px rgba(0,0,0,0.35);
-                ">
+            {# White mat frame #}
+            <div class="absolute inset-0 rounded-sm overflow-hidden"
+                 style="padding: 6px; background: #fff;
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.10), 0 8px 24px rgba(0,0,0,0.10);
+                        transition: box-shadow 0.3s;">
+                <div class="relative w-full h-full overflow-hidden bg-cream-100">
                     {% if cat.image %}
-                    <img src="{{ cat.image.url }}" alt="{{ cat.name }}"
-                         class="w-full h-full object-contain">
+                    <img src="{{ cat.image.url }}" alt="{{ cat.name }}" class="w-full h-full object-cover">
                     {% elif rep %}
-                    <img src="{{ rep.image.url }}" alt="{{ cat.name }}"
-                         class="w-full h-full object-contain">
+                    <img src="{{ rep.image.url }}" alt="{{ cat.name }}" class="w-full h-full object-cover">
                     {% else %}
-                    <div class="w-full h-full flex items-center justify-center text-4xl text-stone-300">✦</div>
+                    <div class="w-full h-full flex items-center justify-center text-2xl text-stone-300">✦</div>
                     {% endif %}
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent"></div>
-                    <span class="absolute bottom-0 left-0 right-0 pb-4 text-white text-[10px] font-semibold text-center tracking-widest uppercase drop-shadow-md">{{ cat.name }}</span>
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+                    <span class="absolute bottom-0 left-0 right-0 pb-2 px-1 text-white text-[11px] font-bold text-center tracking-wide uppercase leading-tight" style="text-shadow: 0 1px 4px rgba(0,0,0,0.8)">{{ cat.name }}</span>
                 </div>
             </div>
 
