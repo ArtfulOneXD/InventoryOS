@@ -8,6 +8,7 @@ app_name = "storefront"
 urlpatterns = [
     # Public catalog
     path("", views.HomeView.as_view(), name="home"),
+    path("products/more/", views.HomeMoreView.as_view(), name="home_more"),
     path("shop/", views.ShopView.as_view(), name="shop"),
     path("shop/<slug:slug>/", views.ProductDetailView.as_view(), name="product_detail"),
     # Cart
@@ -27,7 +28,7 @@ urlpatterns = [
     # Reviews
     path("shop/<slug:slug>/review/", views.ReviewSubmitView.as_view(), name="review_submit"),
     # Store info pages
-    path("contact/", TemplateView.as_view(template_name="storefront/contact.html"), name="contact"),
+    path("contact/", views.ContactView.as_view(), name="contact"),
     path("shipping-info/", TemplateView.as_view(template_name="storefront/shipping_info.html"), name="shipping_info"),
     path("returns/", TemplateView.as_view(template_name="storefront/returns.html"), name="returns"),
     path("faq/", TemplateView.as_view(template_name="storefront/faq.html"), name="faq"),

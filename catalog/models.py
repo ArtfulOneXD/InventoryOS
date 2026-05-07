@@ -9,12 +9,26 @@ class Category(BaseModel):
     name = models.CharField(max_length=255, unique=True)
     slug = models.SlugField(unique=True)
     description = models.TextField(blank=True)
+    image = CloudinaryField("image", blank=True, null=True, folder="Assets/Categories")
+    display_order = models.PositiveSmallIntegerField(default=0, help_text="Lower numbers appear first in the category strip")
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["display_order", "name"]
 
     def __str__(self) -> str:
         return self.name
+
+    def representative_image(self):
+        """Fallback: primary image of the first active product in this category."""
+        product = (
+            self.products.filter(status="ACTIVE")
+            .prefetch_related("images")
+            .order_by("title")
+            .first()
+        )
+        if product:
+            return product.primary_image
+        return None
 
 
 class Supplier(BaseModel):
@@ -76,6 +90,10 @@ class Product(BaseModel):
         help_text="Cloudinary asset_folder path for this product's images, e.g. Assets/Necklaces/Eye Necklace",
     )
     is_one_of_a_kind = models.BooleanField(default=False)
+    is_featured = models.BooleanField(
+        default=False,
+        help_text="Pin to the top of the homepage.",
+    )
     color = models.CharField(max_length=100, blank=True, default="")
     size = models.CharField(max_length=100, blank=True, default="")
     option_name = models.CharField(max_length=100, blank=True, default="")
@@ -180,6 +198,35 @@ class Product(BaseModel):
         return sum(review.rating for review in approved) / len(approved)
 
 
+class VariantAttributeKind(models.TextChoices):
+    COLOR = "color", "Color"
+    SIZE = "size", "Size"
+    STYLE = "style", "Style"
+    DESIGN = "design", "Design"
+
+
+class VariantAttribute(BaseModel):
+    """Structured, filterable variant attribute (e.g. Color=Blue, Size=L).
+
+    Separate from ProductVariant.option_label, which remains the human-readable
+    display name shown on product detail / cart / orders. This model is the
+    source of truth for storefront filtering and analytics.
+    """
+
+    kind = models.CharField(max_length=20, choices=VariantAttributeKind.choices)
+    name = models.CharField(max_length=64)
+    display_order = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ["kind", "display_order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "name"], name="uniq_variant_attr_kind_name"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.name}"
+
+
 class ProductVariant(BaseModel):
     product = models.ForeignKey(
         Product,
@@ -190,6 +237,11 @@ class ProductVariant(BaseModel):
     price = models.DecimalField(max_digits=12, decimal_places=2)
     option_label = models.CharField(max_length=100, blank=True)
     option_type = models.CharField(max_length=100, blank=True)
+    attributes = models.ManyToManyField(
+        VariantAttribute,
+        related_name="variants",
+        blank=True,
+    )
     is_active = models.BooleanField(default=True)
     is_default = models.BooleanField(default=False)
 

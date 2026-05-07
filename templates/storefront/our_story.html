@@ -1,10 +1,37 @@
 {% extends "storefront/info_layout.html" %}
+{% block nav_about %}active{% endblock %}
 
 {% block info_title %}Our Story — Lora's Treasures{% endblock %}
 {% block info_eyebrow %}About{% endblock %}
 {% block info_heading %}Our Story{% endblock %}
+{% block info_intro %}
+<p class="text-sm text-stone-500 mt-3 leading-relaxed">Handcrafted Ukrainian jewelry — where tradition meets modern artistry.</p>
+{% endblock %}
 {% block info_content %}
-<p>Lora’s Treasures is built around handmade jewelry that feels personal, expressive, and giftable. We focus on detailed craftsmanship, small-batch making, and pieces that feel special the moment they arrive.</p>
-<p>Because each piece is made with close attention to materials and finish, the shop naturally changes over time. Some items are one of a kind, and others return only in limited restocks.</p>
-<p>Thank you for supporting independent handmade work.</p>
+<p>At Lora's Treasures, we create handcrafted Ukrainian jewelry that blends tradition with modern artistry. Each piece — whether it's a beaded bracelet, statement choker, or polymer clay earring — is designed to be lightweight, unique, and full of personality.</p>
+<p>Rooted in Eastern European folk art and crafted with care in Ukraine, our jewelry offers a meaningful alternative to mass-produced accessories.</p>
+<p>Whether you're searching for one-of-a-kind gifts or bold everyday pieces, our collection brings together timeless beauty and artisan detail. Explore wearable art that speaks to your individuality and supports handmade craftsmanship.</p>
+
+<div class="mt-2 pt-6 border-t border-cream-200 grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+    <div>
+        <p class="font-serif text-2xl text-stone-900 mb-1">Handmade</p>
+        <p class="text-stone-400 text-xs uppercase tracking-widest">Every single piece</p>
+    </div>
+    <div>
+        <p class="font-serif text-2xl text-stone-900 mb-1">Ukraine</p>
+        <p class="text-stone-400 text-xs uppercase tracking-widest">Crafted with care</p>
+    </div>
+    <div>
+        <p class="font-serif text-2xl text-stone-900 mb-1">Ships from US</p>
+        <p class="text-stone-400 text-xs uppercase tracking-widest">3–7 day delivery</p>
+    </div>
+</div>
+
+<div class="mt-2 pt-6 border-t border-cream-200 flex items-center gap-4">
+    <a href="https://www.instagram.com/loras_treasures/" target="_blank" rel="noopener"
+       class="inline-flex items-center gap-2 text-sm text-stone-600 hover:text-stone-900 transition-colors duration-150">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+        Follow us on Instagram
+    </a>
+</div>
 {% endblock %}

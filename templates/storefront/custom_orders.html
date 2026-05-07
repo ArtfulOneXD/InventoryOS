@@ -1,10 +1,156 @@
-{% extends "storefront/info_layout.html" %}
+{% extends "storefront/base.html" %}
 
-{% block info_title %}Custom Orders — Lora's Treasures{% endblock %}
-{% block info_eyebrow %}About{% endblock %}
-{% block info_heading %}Custom Orders{% endblock %}
-{% block info_content %}
-<p>If you have a custom color palette, gift idea, or occasion in mind, reach out to us at <a href="mailto:hello@lorastreasures.com" class="underline underline-offset-2">hello@lorastreasures.com</a>.</p>
-<p>Please include any inspiration photos, preferred colors, approximate size, and your timeline. We’ll let you know what is possible and provide a quote when appropriate.</p>
-<p>Custom work may require longer production time and may be non-returnable once approved.</p>
+{% block title %}Custom Orders — Lora's Treasures{% endblock %}
+
+{% block content %}
+
+<style>
+    .field-input {
+        display: block; width: 100%;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.875rem;
+        border: 1px solid #e8e3dc;
+        border-radius: 0.5rem;
+        background: #fff;
+        color: #1c1917;
+        transition: border-color 0.15s, box-shadow 0.15s;
+        outline: none;
+        font-family: inherit;
+    }
+    .field-input:focus {
+        border-color: #a8a29e;
+        box-shadow: 0 0 0 3px rgba(168,162,158,0.15);
+    }
+    .field-input::placeholder { color: #a8a29e; }
+    textarea.field-input { resize: vertical; }
+    .step-num {
+        width: 28px; height: 28px;
+        border-radius: 50%;
+        background: #1c1917;
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 700;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+</style>
+
+{# ── Hero strip ── #}
+<div class="bg-stone-900 text-white py-16 px-5 text-center">
+    <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">Custom Orders</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-medium leading-tight mb-4">Something made just for you</h1>
+    <p class="text-stone-400 text-sm leading-relaxed max-w-md mx-auto">
+        Have a color, occasion, or gift in mind? We'll handcraft a piece around your vision — no two alike.
+    </p>
+</div>
+
+{# ── How it works ── #}
+<section class="py-14 px-5 sm:px-8 border-b border-cream-300">
+    <div class="max-w-3xl mx-auto">
+        <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 text-center mb-8">How it works</p>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-6">
+            {% for step in "1234" %}{% endfor %}
+            <div class="flex sm:flex-col items-start sm:items-center gap-3 sm:gap-3 sm:text-center">
+                <div class="step-num">1</div>
+                <div>
+                    <p class="text-sm font-medium text-stone-900">Send your idea</p>
+                    <p class="text-xs text-stone-400 mt-0.5 leading-relaxed">Fill out the form below — colors, style, occasion, any inspiration</p>
+                </div>
+            </div>
+            <div class="flex sm:flex-col items-start sm:items-center gap-3 sm:gap-3 sm:text-center">
+                <div class="step-num">2</div>
+                <div>
+                    <p class="text-sm font-medium text-stone-900">We reply</p>
+                    <p class="text-xs text-stone-400 mt-0.5 leading-relaxed">Hear back within 1–2 business days with questions or a quote</p>
+                </div>
+            </div>
+            <div class="flex sm:flex-col items-start sm:items-center gap-3 sm:gap-3 sm:text-center">
+                <div class="step-num">3</div>
+                <div>
+                    <p class="text-sm font-medium text-stone-900">Approve & confirm</p>
+                    <p class="text-xs text-stone-400 mt-0.5 leading-relaxed">We agree on details and timeline before anything starts</p>
+                </div>
+            </div>
+            <div class="flex sm:flex-col items-start sm:items-center gap-3 sm:gap-3 sm:text-center">
+                <div class="step-num">4</div>
+                <div>
+                    <p class="text-sm font-medium text-stone-900">Made for you</p>
+                    <p class="text-xs text-stone-400 mt-0.5 leading-relaxed">Your piece is handcrafted and shipped straight to your door</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ── Request form ── #}
+<section class="py-16 px-5 sm:px-8" id="request-form">
+    <div class="max-w-2xl mx-auto">
+
+        <div class="text-center mb-10">
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-2">Ready?</p>
+            <h2 class="font-serif text-3xl font-medium text-stone-900 mb-3">Tell us about your idea</h2>
+            <p class="text-sm text-stone-500">The more detail you share, the better we can bring your vision to life.</p>
+        </div>
+
+        <div class="bg-white border border-cream-300 rounded-2xl p-7 sm:p-10 shadow-soft">
+            <form method="post" action="{% url 'storefront:contact' %}" class="space-y-6" novalidate>
+                {% csrf_token %}
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-widest text-stone-400 mb-1.5">Your name <span class="text-rose-400">*</span></label>
+                        <input type="text" name="name" required placeholder="Lora" class="field-input">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-widest text-stone-400 mb-1.5">Email <span class="text-rose-400">*</span></label>
+                        <input type="email" name="email" required placeholder="you@email.com" class="field-input">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-widest text-stone-400 mb-1.5">Phone <span class="text-stone-300 normal-case tracking-normal font-normal">(optional — for faster replies)</span></label>
+                    <input type="tel" name="phone" placeholder="(818) 000-0000" class="field-input">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-widest text-stone-400 mb-1.5">Describe your idea <span class="text-rose-400">*</span></label>
+                    <textarea name="message" required rows="6"
+                              placeholder="e.g. &quot;A beaded bracelet in navy and gold for a wedding gift, fits a 7-inch wrist, would love a Ukrainian folk pattern if possible&quot;"
+                              class="field-input"></textarea>
+                    <p class="mt-1.5 text-xs text-stone-400">Include colors, style, occasion, size, and any inspiration images you have. Photos can be sent after we reply.</p>
+                </div>
+
+                <button type="submit"
+                        class="w-full py-3.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.99] tracking-wide">
+                    Send My Request →
+                </button>
+
+                <p class="text-center text-xs text-stone-400">
+                    Or reach us directly at
+                    <a href="tel:+18189138253" class="underline underline-offset-2 hover:text-stone-600">(818) 913-8253</a>
+                    or
+                    <a href="mailto:lora@lorascandles.com" class="underline underline-offset-2 hover:text-stone-600">lora@lorascandles.com</a>
+                </p>
+            </form>
+        </div>
+
+        {# ── Fine print ── #}
+        <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center text-xs text-stone-400">
+            <div class="bg-cream-50 border border-cream-200 rounded-xl p-4">
+                <p class="text-stone-700 font-medium mb-1">No commitment yet</p>
+                We'll send a quote first — you decide if you want to proceed
+            </div>
+            <div class="bg-cream-50 border border-cream-200 rounded-xl p-4">
+                <p class="text-stone-700 font-medium mb-1">1–2 day reply</p>
+                We check messages every day and get back to you quickly
+            </div>
+            <div class="bg-cream-50 border border-cream-200 rounded-xl p-4">
+                <p class="text-stone-700 font-medium mb-1">Ships from US</p>
+                Custom pieces typically ship within 3–7 days of completion
+            </div>
+        </div>
+
+    </div>
+</section>
+
 {% endblock %}

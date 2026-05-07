@@ -25,3 +25,4 @@ gunicorn==25.3.0
 # Misc
 six==1.17.0
 packaging==26.0
+Pillow

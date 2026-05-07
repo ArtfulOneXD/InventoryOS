@@ -100,6 +100,14 @@
 </head>
 <body class="bg-cream-100 text-stone-900 font-sans min-h-screen flex flex-col">
 
+{# ──────────────────────────── Announcement banner ── #}
+{% if site_settings.banner_enabled %}
+<div style="background:{{ site_settings.banner_color }};color:{{ site_settings.banner_text_color }};"
+     class="py-2.5 text-center text-sm font-medium tracking-wide">
+    {{ site_settings.banner_text }}
+</div>
+{% endif %}
+
 {% load storefront_tags %}
 
 {# ─────────────────────────────────────────── Navbar ── #}
@@ -118,6 +126,14 @@
             <a href="{% url 'storefront:shop' %}"
                class="nav-item px-3 py-2 text-sm font-medium text-stone-500 hover:text-stone-900 hover:bg-cream-200 rounded-md transition-all duration-150 {% block nav_shop %}{% endblock %}">
                 Shop
+            </a>
+            <a href="{% url 'storefront:our_story' %}"
+               class="nav-item px-3 py-2 text-sm font-medium text-stone-500 hover:text-stone-900 hover:bg-cream-200 rounded-md transition-all duration-150 {% block nav_about %}{% endblock %}">
+                About
+            </a>
+            <a href="{% url 'storefront:contact' %}"
+               class="nav-item px-3 py-2 text-sm font-medium text-stone-500 hover:text-stone-900 hover:bg-cream-200 rounded-md transition-all duration-150 {% block nav_contact %}{% endblock %}">
+                Contact
             </a>
             <a href="{% url 'storefront:cart' %}"
                class="nav-item inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-stone-500 hover:text-stone-900 hover:bg-cream-200 rounded-md transition-all duration-150 {% block nav_cart %}{% endblock %}">
@@ -249,7 +265,7 @@
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-4">Follow</p>
                 <ul class="space-y-2.5">
                     <li>
-                        <a href="https://instagram.com/lorastreasures" target="_blank" rel="noopener"
+                        <a href="https://www.instagram.com/loras_treasures/" target="_blank" rel="noopener"
                            class="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-900 transition-colors duration-150">
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
                             Instagram
@@ -316,7 +332,6 @@
 <script>
 (function () {
     var els = document.querySelectorAll('[data-reveal]');
-    if (!els.length) return;
     var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
             if (e.isIntersecting) {
@@ -328,6 +343,7 @@
         });
     }, { threshold: 0.08 });
     els.forEach(function (el) { io.observe(el); });
+    window.revealObserve = function (el) { io.observe(el); };
 }());
 </script>
 

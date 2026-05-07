@@ -45,6 +45,29 @@
     }
     #lightbox-close:hover { background: rgba(255,255,255,0.22); }
 
+    .lightbox-nav {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        background: rgba(255,255,255,0.12);
+        border: none; color: #fff;
+        font-size: 1.5rem; line-height: 1;
+        width: 2.75rem; height: 2.75rem;
+        border-radius: 50%; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: background 0.15s; z-index: 10000;
+        user-select: none;
+    }
+    .lightbox-nav:hover { background: rgba(255,255,255,0.22); }
+    #lightbox-prev { left: 1.5rem; }
+    #lightbox-next { right: 1.5rem; }
+    #lightbox.single-image .lightbox-nav { display: none; }
+    @media (max-width: 640px) {
+        #lightbox-prev { left: 0.5rem; }
+        #lightbox-next { right: 0.5rem; }
+        .lightbox-nav { width: 2.25rem; height: 2.25rem; font-size: 1.25rem; }
+    }
+
     #lightbox-spinner {
         display: none;
         position: absolute;
@@ -577,6 +600,8 @@
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom">
     <div id="lightbox-spinner"></div>
     <img id="lightbox-img" src="" alt="{{ product.title }}">
+    <button id="lightbox-prev" class="lightbox-nav" type="button" aria-label="Previous image">&#x2039;</button>
+    <button id="lightbox-next" class="lightbox-nav" type="button" aria-label="Next image">&#x203A;</button>
     <button id="lightbox-close" onclick="closeLightboxDirect()" aria-label="Close">&#x2715;</button>
     <div id="lightbox-hint">scroll to zoom &nbsp;·&nbsp; drag to pan</div>
 </div>
@@ -588,10 +613,15 @@
     var img   = document.getElementById('lightbox-img');
     var spin  = document.getElementById('lightbox-spinner');
     var hint  = document.getElementById('lightbox-hint');
+    var prevBtn = document.getElementById('lightbox-prev');
+    var nextBtn = document.getElementById('lightbox-next');
 
     var scale = 1, minScale = 1, maxScale = 5;
     var tx = 0, ty = 0;
     var isDragging = false, dsx, dsy, dox, doy;
+
+    var gallery = [];
+    var currentIdx = 0;
 
     function applyT() {
         img.style.transform = 'translate('+tx+'px,'+ty+'px) scale('+scale+')';
@@ -605,22 +635,58 @@
         ty = Math.max(-my, Math.min(my, ty));
     }
 
-    function openLightbox(url) {
-        if (!url) return;
+    function collectGallery() {
+        var thumbs = document.querySelectorAll('.thumb-btn');
+        var urls = [];
+        thumbs.forEach(function (t) {
+            if (t.dataset.full) urls.push(t.dataset.full);
+        });
+        if (!urls.length && wrap && wrap.dataset.full) urls.push(wrap.dataset.full);
+        return urls;
+    }
+
+    function syncActiveThumb(url) {
+        var thumbs = document.querySelectorAll('.thumb-btn');
+        thumbs.forEach(function (t) {
+            if (t.dataset.full === url) t.classList.add('active');
+            else t.classList.remove('active');
+        });
+        var mainImg = document.getElementById('main-product-img');
+        if (mainImg) mainImg.src = url;
+        if (wrap) wrap.dataset.full = url;
+    }
+
+    function loadAt(idx) {
+        if (!gallery.length) return;
+        currentIdx = (idx + gallery.length) % gallery.length;
+        var url = gallery[currentIdx];
         resetT();
         img.style.display  = 'none';
         spin.style.display = 'block';
-        lb.classList.add('open');
-        document.body.style.overflow = 'hidden';
         var loader = new Image();
         loader.onload = function () {
             img.src = loader.src; img.style.display = 'block'; spin.style.display = 'none';
-            hint.style.opacity = '1';
-            setTimeout(function () { hint.style.opacity = '0'; }, 2200);
         };
         loader.onerror = function () { spin.style.display = 'none'; };
         loader.src = url;
+        syncActiveThumb(url);
     }
+
+    function openLightbox(url) {
+        if (!url) return;
+        gallery = collectGallery();
+        var idx = gallery.indexOf(url);
+        if (idx < 0) { gallery = [url]; idx = 0; }
+        lb.classList.toggle('single-image', gallery.length <= 1);
+        lb.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        loadAt(idx);
+        hint.style.opacity = '1';
+        setTimeout(function () { hint.style.opacity = '0'; }, 2200);
+    }
+
+    function next() { if (gallery.length > 1) loadAt(currentIdx + 1); }
+    function prev() { if (gallery.length > 1) loadAt(currentIdx - 1); }
 
     function closeLightboxDirect() { _close(); }
     function _close() {
@@ -630,9 +696,13 @@
     }
 
     lb.addEventListener('click', function (e) { if (e.target === lb) _close(); });
+    prevBtn.addEventListener('click', function (e) { e.stopPropagation(); prev(); });
+    nextBtn.addEventListener('click', function (e) { e.stopPropagation(); next(); });
     document.addEventListener('keydown', function (e) {
         if (!lb.classList.contains('open')) return;
         if (e.key === 'Escape') _close();
+        if (e.key === 'ArrowRight') next();
+        if (e.key === 'ArrowLeft')  prev();
         if (e.key === '+' || e.key === '=') zoomBy( 0.3, window.innerWidth/2, window.innerHeight/2);
         if (e.key === '-')                  zoomBy(-0.3, window.innerWidth/2, window.innerHeight/2);
         if (e.key === '0')                  resetT();

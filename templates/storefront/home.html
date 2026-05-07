@@ -1,5 +1,5 @@
 {% extends "storefront/base.html" %}
-{% load cloudinary %}
+{% load cloudinary static i18n %}
 
 {% block title %}Lora's Treasures — Handmade Jewelry{% endblock %}
 {% block nav_home %}active{% endblock %}
@@ -7,40 +7,99 @@
 {% block content %}
 
 {# ─────────────────────────────────────────────── Hero ── #}
-<section class="pt-24 pb-20 text-center px-5">
-    <div class="max-w-2xl mx-auto">
-        <p class="fade-up text-xs font-semibold tracking-widest2 uppercase text-stone-400 mb-6">
+{% with op=site_settings.hero_overlay_opacity %}
+<section class="pt-24 pb-20 text-center px-5 relative"
+    {% if site_settings.hero_bg_image %}
+         style="background: linear-gradient(rgba(0,0,0,{{ op }}),rgba(0,0,0,{{ op }})), url('{{ site_settings.hero_bg_image.url }}') center/cover no-repeat;"
+    {% else %}
+         style="background: linear-gradient(rgba(0,0,0,{{ op }}),rgba(0,0,0,{{ op }})), url('{% static 'images/hero.webp' %}') center/cover no-repeat;"
+    {% endif %}>
+    <div class="max-w-2xl mx-auto relative z-10">
+        <p class="fade-up text-xs font-semibold tracking-widest2 uppercase text-white/70 mb-6">
             Handmade Jewelry
         </p>
-        <h1 class="fade-up delay-1 font-serif text-5xl sm:text-6xl font-medium leading-[1.08] text-stone-900 mb-6">
-            Made with love,<br>worn with joy
+        <h1 class="fade-up delay-1 font-serif text-5xl sm:text-6xl font-medium leading-[1.08] text-white mb-6">
+            {{ site_settings.hero_heading|linebreaksbr }}
         </h1>
-        <p class="fade-up delay-2 text-base text-stone-500 leading-relaxed max-w-md mx-auto mb-10">
-            Each piece is crafted by hand, one at a time. Browse our collection of unique jewelry made to be treasured.
+        <p class="fade-up delay-2 text-base text-white/80 leading-relaxed max-w-md mx-auto mb-10">
+            {{ site_settings.hero_subtext }}
         </p>
         <div class="fade-up delay-3">
             <a href="{% url 'storefront:shop' %}"
                class="inline-flex items-center gap-2 px-8 py-3.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.98]">
-                Shop the Collection
+                {{ site_settings.hero_cta_text }}
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </a>
         </div>
     </div>
 </section>
+{% endwith %}
 
 {# ─────────────────────────────────────── Thin divider ── #}
 <div class="max-w-6xl mx-auto px-5 sm:px-8">
     <hr class="border-cream-300">
 </div>
 
-{# ──────────────────────────────────────── New arrivals ── #}
+{# ─────────────────────────────────────── Categories ── #}
+{% if categories %}
+<section class="py-10">
+    <div class="px-5 sm:px-8 mb-6 max-w-6xl mx-auto">
+        <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Shop by</p>
+        <h2 class="font-serif text-2xl font-medium text-stone-900">Categories</h2>
+    </div>
+    <div class="flex gap-3 px-4 py-2">
+        {% for cat in categories %}
+        {% with rep=cat.representative_image %}
+        <a href="{% url 'storefront:shop' %}?category={{ cat.slug }}"
+           class="group relative fade-up flex-1 transition-transform duration-300 hover:-translate-y-1.5"
+           style="aspect-ratio:3/4; animation-delay: {{ forloop.counter0 }}0ms">
+
+            {# ── Gold bevel frame ── #}
+            <div class="absolute inset-0" style="
+                background: linear-gradient(145deg, #f2d060 0%, #a07828 28%, #e8c048 50%, #7a5818 72%, #c89030 88%, #654810 100%);
+                padding: 11px;
+                border-radius: 3px;
+                box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 2px 6px rgba(200,160,40,0.25),
+                            inset 0 1px 0 rgba(255,230,100,0.6), inset 0 -1px 0 rgba(50,25,0,0.5);
+                transition: box-shadow 0.3s;
+            ">
+                {# ── Cream mat ── #}
+                <div class="relative w-full h-full overflow-hidden" style="
+                    background: #f5ede0;
+                    box-shadow: inset 0 0 12px rgba(0,0,0,0.35);
+                ">
+                    {% if cat.image %}
+                    <img src="{{ cat.image.url }}" alt="{{ cat.name }}"
+                         class="w-full h-full object-contain">
+                    {% elif rep %}
+                    <img src="{{ rep.image.url }}" alt="{{ cat.name }}"
+                         class="w-full h-full object-contain">
+                    {% else %}
+                    <div class="w-full h-full flex items-center justify-center text-4xl text-stone-300">✦</div>
+                    {% endif %}
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-transparent"></div>
+                    <span class="absolute bottom-0 left-0 right-0 pb-4 text-white text-[10px] font-semibold text-center tracking-widest uppercase drop-shadow-md">{{ cat.name }}</span>
+                </div>
+            </div>
+
+        </a>
+        {% endwith %}
+        {% endfor %}
+    </div>
+</section>
+<div class="max-w-6xl mx-auto px-5 sm:px-8">
+    <hr class="border-cream-300">
+</div>
+{% endif %}
+
+{# ──────────────────────────────────────── Collection ── #}
 <section class="py-16 px-5 sm:px-8">
     <div class="max-w-6xl mx-auto">
 
         <div class="flex items-baseline justify-between mb-8">
             <div>
                 <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-1">Collection</p>
-                <h2 class="font-serif text-3xl font-medium text-stone-900">New Arrivals</h2>
+                <h2 class="font-serif text-3xl font-medium text-stone-900">Our Collection</h2>
             </div>
             <a href="{% url 'storefront:shop' %}"
                class="text-sm font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 decoration-cream-300 hover:decoration-stone-400 transition-all duration-150">
@@ -49,38 +108,132 @@
         </div>
 
         {% if products %}
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {% for product in products %}
-            <a href="{% url 'storefront:product_detail' product.slug %}"
-               class="product-card group block bg-white border border-cream-300 rounded-xl overflow-hidden hover:shadow-hover hover:-translate-y-0.5 transition-all duration-300 text-current no-underline"
-               data-reveal data-delay="{{ forloop.counter0|add:'0' }}">
-
-                <div class="aspect-square overflow-hidden bg-cream-200 relative">
-                    {% include "storefront/_product_card_image.html" with product=product %}
-
-                    {% if product.is_sold_out %}
-                    <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
-                        Sold Out
-                    </span>
-                    {% elif product.is_low_stock %}
-                    <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-amber-500/85 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
-                        Low Stock
-                    </span>
-                    {% endif %}
-                </div>
-
-                <div class="p-4">
-                    <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ product.category.name|default:"" }}</p>
-                    <p class="text-sm font-medium text-stone-900 leading-snug mb-1.5">{{ product.title }}</p>
-                    <p class="text-sm font-semibold text-stone-900">${{ product.price }}</p>
-                </div>
-            </a>
+            {% include "storefront/_home_product_card.html" %}
             {% endfor %}
         </div>
+
+        {# Infinite scroll sentinel — sits below the grid, loads next page when near #}
+        {% if has_more %}
+        <div id="scroll-sentinel" class="flex justify-center items-center py-12" aria-hidden="true">
+            <div id="scroll-spinner" class="hidden w-6 h-6 border-2 border-stone-200 border-t-stone-500 rounded-full animate-spin"></div>
+        </div>
+        {% endif %}
+
+        {# See all button — hidden until scroll ends (or always shown when has_more is false) #}
+        <div id="see-all-wrap" class="{% if has_more %}hidden{% endif %} flex flex-col items-center gap-3 py-12">
+            <p class="text-sm text-stone-400">You've seen everything on the homepage</p>
+            <a href="{% url 'storefront:shop' %}"
+               class="inline-flex items-center gap-2 px-8 py-3.5 bg-stone-900 text-white text-sm font-medium tracking-wide rounded-lg hover:bg-stone-800 transition-all duration-200 active:scale-[0.98]">
+                See all products
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+
         {% else %}
         <p class="text-center text-stone-400 py-16">No products available yet.</p>
         {% endif %}
 
+    </div>
+</section>
+
+{% if has_more %}
+<script>
+(function () {
+    var grid     = document.getElementById('product-grid');
+    var sentinel = document.getElementById('scroll-sentinel');
+    var spinner  = document.getElementById('scroll-spinner');
+    var moreUrl  = "{% url 'storefront:home_more' %}";
+    var page     = 2;
+    var loading  = false;
+    var hasMore  = true;
+
+    function loadMore() {
+        if (loading || !hasMore) return;
+        loading = true;
+        spinner.classList.remove('hidden');
+
+        fetch(moreUrl + '?page=' + page)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.html) {
+                    var tmp = document.createElement('div');
+                    tmp.innerHTML = data.html;
+                    var newCards = tmp.querySelectorAll('[data-reveal]');
+                    while (tmp.firstChild) grid.appendChild(tmp.firstChild);
+                    newCards.forEach(function (el) {
+                        if (window.revealObserve) window.revealObserve(el);
+                    });
+                    page++;
+                }
+                hasMore = data.has_more;
+                loading = false;
+                spinner.classList.add('hidden');
+                if (!hasMore) {
+                    observer.unobserve(sentinel);
+                    sentinel.style.display = 'none';
+                    var seeAll = document.getElementById('see-all-wrap');
+                    if (seeAll) seeAll.classList.remove('hidden');
+                }
+            })
+            .catch(function () {
+                loading = false;
+                spinner.classList.add('hidden');
+            });
+    }
+
+    // Fire when sentinel is within 400px of the viewport bottom — loads before user reaches it
+    var observer = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) loadMore();
+    }, { rootMargin: '0px 0px 400px 0px' });
+
+    observer.observe(sentinel);
+}());
+</script>
+{% endif %}
+
+{# ──────────────────────────────── Our Story teaser ── #}
+<section class="py-16 px-5 sm:px-8 border-t border-cream-300">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        <div data-reveal>
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">About</p>
+            <h2 class="font-serif text-3xl font-medium text-stone-900 leading-snug mb-5">Handcrafted Ukrainian Jewelry</h2>
+            <p class="text-sm text-stone-500 leading-relaxed mb-6">At Lora's Treasures, we create jewelry that blends Eastern European folk art tradition with modern artistry. Each piece — whether a beaded bracelet, statement choker, or polymer clay earring — is lightweight, unique, and full of personality. Crafted with care in Ukraine, shipped from the US.</p>
+            <a href="{% url 'storefront:our_story' %}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-stone-700 hover:text-stone-900 underline underline-offset-4 decoration-cream-300 hover:decoration-stone-400 transition-all duration-150">
+                Read our story
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+        <div class="grid grid-cols-3 gap-3 text-center" data-reveal data-delay="100">
+            <div class="bg-white border border-cream-300 rounded-xl p-5">
+                <p class="font-serif text-2xl text-stone-900 mb-1">100%</p>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400">Handmade</p>
+            </div>
+            <div class="bg-white border border-cream-300 rounded-xl p-5">
+                <p class="font-serif text-2xl text-stone-900 mb-1">3–7</p>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400">Day Shipping</p>
+            </div>
+            <div class="bg-white border border-cream-300 rounded-xl p-5">
+                <p class="font-serif text-2xl text-stone-900 mb-1">US</p>
+                <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400">Ships From</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ─────────────────────────────── Care Instructions ── #}
+<section class="py-14 px-5 sm:px-8 border-t border-cream-300 bg-white">
+    <div class="max-w-3xl mx-auto text-center" data-reveal>
+        <p class="text-[11px] font-semibold tracking-widest uppercase text-stone-400 mb-3">Care</p>
+        <h2 class="font-serif text-2xl font-medium text-stone-900 mb-6">How to Care for Your Piece</h2>
+        <p class="text-sm text-stone-500 leading-relaxed mb-3">To keep your handmade pieces looking their best, please avoid contact with water, perfumes, and lotions. Gently remove them before sleeping, exercising, or any physical activity to preserve their shape and quality.</p>
+        <p class="text-sm text-stone-500 leading-relaxed mb-6">If your piece does get wet, lay it flat on a clean surface — preferably on a paper towel or cloth — and allow it to air dry naturally.</p>
+        <a href="{% url 'storefront:materials_care' %}"
+           class="text-sm font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 decoration-cream-300 hover:decoration-stone-400 transition-all duration-150">
+            Full care guide →
+        </a>
     </div>
 </section>
 

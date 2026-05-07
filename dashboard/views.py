@@ -1164,3 +1164,57 @@ class AnalyticsView(StaffRequiredMixin, View):
             "total_revenue": total_revenue,
             "total_orders": total_orders,
         })
+
+
+class StorefrontSettingsView(View):
+    template_name = "dashboard/storefront_settings.html"
+
+    def _check_staff(self, request):
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return redirect("login")
+
+    def _products(self):
+        from catalog.models import Product, ProductImage, ProductStatus
+        return (
+            Product.objects.exclude(status=ProductStatus.ARCHIVED)
+            .select_related("category")
+            .prefetch_related(
+                Prefetch("images", queryset=ProductImage.objects.order_by("display_order", "created_at"))
+            )
+            .order_by("category__name", "title")
+        )
+
+    def get(self, request):
+        redir = self._check_staff(request)
+        if redir:
+            return redir
+        from core.models import SiteSettings
+        from .forms import SiteSettingsForm
+        form = SiteSettingsForm(instance=SiteSettings.load())
+        return render(request, self.template_name, {
+            "form": form,
+            "products": self._products(),
+        })
+
+    def post(self, request):
+        redir = self._check_staff(request)
+        if redir:
+            return redir
+        from core.models import SiteSettings
+        from .forms import SiteSettingsForm
+        from catalog.models import Product, ProductStatus
+        form = SiteSettingsForm(request.POST, instance=SiteSettings.load())
+        if form.is_valid():
+            form.save()
+            featured_ids = set(request.POST.getlist("featured_products"))
+            Product.objects.exclude(status=ProductStatus.ARCHIVED).update(is_featured=False)
+            if featured_ids:
+                Product.objects.filter(pk__in=featured_ids).exclude(
+                    status=ProductStatus.ARCHIVED
+                ).update(is_featured=True)
+            messages.success(request, "Storefront settings saved.")
+            return redirect("dashboard:storefront_settings")
+        return render(request, self.template_name, {
+            "form": form,
+            "products": self._products(),
+        })

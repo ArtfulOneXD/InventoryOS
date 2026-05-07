@@ -1,0 +1,25 @@
+{% load cloudinary %}
+<a href="{% url 'storefront:product_detail' product.slug %}"
+   class="product-card group block bg-white border border-cream-300 rounded-xl overflow-hidden hover:shadow-hover hover:-translate-y-0.5 transition-all duration-300 text-current no-underline"
+   data-reveal>
+
+    <div class="aspect-square overflow-hidden bg-cream-200 relative">
+        {% include "storefront/_product_card_image.html" with product=product %}
+
+        {% if product.is_sold_out %}
+        <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
+            Sold Out
+        </span>
+        {% elif product.is_low_stock %}
+        <span class="absolute top-2.5 left-2.5 px-2 py-0.5 bg-amber-500/85 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">
+            Low Stock
+        </span>
+        {% endif %}
+    </div>
+
+    <div class="p-4">
+        <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ product.category.name|default:"" }}</p>
+        <p class="text-sm font-medium text-stone-900 leading-snug mb-1.5">{{ product.title }}</p>
+        <p class="text-sm font-semibold text-stone-900">${{ product.price }}</p>
+    </div>
+</a>

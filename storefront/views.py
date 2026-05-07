@@ -1,23 +1,32 @@
 import json
-import re
 from decimal import Decimal
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Prefetch, Q
+from django.db.models import Avg, Count, IntegerField, Prefetch, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.views import View
 from django.views.decorators.http import require_POST
 from django.utils.decorators import method_decorator
 
-from catalog.models import Category, Product, ProductStatus, ProductVariant, Review
+from catalog.models import (
+    Category,
+    Product,
+    ProductStatus,
+    ProductVariant,
+    Review,
+)
+from catalog.variant_vocab import SIZE_ORDER, normalize_tokens
 
 from .cart import get_cart, save_cart, get_wishlist, save_wishlist, is_in_wishlist
 from .rate_limit import is_rate_limited, rate_limit_key
 
 
 # ── Public catalog views ──────────────────────────────────────────────────────
+
 
 def _storefront_product_queryset():
     return (
@@ -27,7 +36,9 @@ def _storefront_product_queryset():
             "images",
             Prefetch(
                 "variants",
-                queryset=ProductVariant.objects.filter(is_active=True).select_related("inventory_item"),
+                queryset=ProductVariant.objects.filter(is_active=True)
+                .select_related("inventory_item")
+                .prefetch_related("attributes"),
                 to_attr="active_variants",
             ),
             Prefetch(
@@ -43,65 +54,163 @@ def _storefront_product_queryset():
     )
 
 
+_CUSTOM_ORDERS_SLUG = "custom-orders-services"
+
+
+_HOME_ORDERED_IDS_CACHE_KEY = "home_ordered_product_ids"
+_HOME_ORDERED_IDS_TTL = 300  # seconds
+
+
+def _home_ordered_ids(max_custom: int) -> list:
+    """Return ordered product IDs for the homepage, cached for 5 minutes."""
+    from django.core.cache import cache
+    cache_key = f"{_HOME_ORDERED_IDS_CACHE_KEY}:{max_custom}"
+    ids = cache.get(cache_key)
+    if ids is not None:
+        return ids
+    excluded_ids = list(
+        Product.objects.filter(
+            status=ProductStatus.ACTIVE,
+            category__slug=_CUSTOM_ORDERS_SLUG,
+        )
+        .order_by("-is_featured", "-created_at")
+        .values_list("id", flat=True)[max_custom:]
+    )
+    ids = list(
+        Product.objects.filter(status=ProductStatus.ACTIVE)
+        .exclude(id__in=excluded_ids)
+        .annotate(
+            units_sold=Coalesce(
+                Sum("order_items__quantity",
+                    filter=Q(order_items__order__status__in=[
+                        "paid", "processing", "shipped", "delivered"
+                    ])),
+                Value(0),
+                output_field=IntegerField(),
+            ),
+            wishlist_saves=Coalesce(
+                Count("variants__persistent_wishlist_items", distinct=True),
+                Value(0),
+                output_field=IntegerField(),
+            ),
+        )
+        .order_by("-is_featured", "-units_sold", "-wishlist_saves", "-created_at")
+        .values_list("id", flat=True)
+    )
+    cache.set(cache_key, ids, _HOME_ORDERED_IDS_TTL)
+    return ids
+
+
+def _home_products_qs(page_size: int, max_custom: int):
+    """Active products in cached popularity order via CASE/WHEN."""
+    from django.db.models import Case, When
+    ordered_ids = _home_ordered_ids(max_custom)
+    if not ordered_ids:
+        return _storefront_product_queryset().none()
+    preserved_order = Case(
+        *[When(pk=pk, then=pos) for pos, pk in enumerate(ordered_ids)],
+        output_field=IntegerField(),
+    )
+    return (
+        _storefront_product_queryset()
+        .filter(id__in=ordered_ids)
+        .annotate(home_order=preserved_order)
+        .order_by("home_order")
+    )
+
+
 class HomeView(View):
     template_name = "storefront/home.html"
 
     def get(self, request):
-        products = (
-            _storefront_product_queryset()
-            .order_by("-created_at")[:8]
+        from core.models import SiteSettings
+        s = SiteSettings.load()
+        qs = _home_products_qs(s.home_page_size, s.home_max_custom_orders)
+        batch = list(qs[:s.home_page_size + 1])
+        has_more = len(batch) > s.home_page_size
+        products = batch[:s.home_page_size]
+        categories = (
+            Category.objects.filter(products__status=ProductStatus.ACTIVE)
+            .distinct()
+            .prefetch_related("products__images")
+            .order_by("display_order", "name")
         )
-        return render(request, self.template_name, {"products": products})
+        return render(request, self.template_name, {
+            "products": products,
+            "has_more": has_more,
+            "categories": categories,
+        })
+
+
+class HomeMoreView(View):
+    def get(self, request):
+        from core.models import SiteSettings
+        s = SiteSettings.load()
+        page_size = s.home_page_size
+        max_custom = s.home_max_custom_orders
+        try:
+            page = max(1, int(request.GET.get("page", 2)))
+        except (TypeError, ValueError):
+            page = 2
+        offset = (page - 1) * page_size
+        qs = _home_products_qs(page_size, max_custom)
+        batch = list(qs[offset: offset + page_size + 1])
+        has_more = len(batch) > page_size
+        products = batch[:page_size]
+        html = render_to_string(
+            "storefront/_home_product_cards.html",
+            {"products": products},
+            request=request,
+        )
+        return JsonResponse({"html": html, "has_more": has_more})
 
 
 class ShopView(View):
     template_name = "storefront/shop.html"
 
     @staticmethod
-    def _option_type_parts(option_type: str) -> set[str]:
-        raw = (option_type or "").strip().lower()
-        if not raw:
-            return set()
-        return {
-            part.strip()
-            for part in re.split(r"/|,|&|\band\b", raw)
-            if part.strip()
-        }
+    def _variant_attribute_names(variant: ProductVariant, dimension: str) -> set[str]:
+        """Names of structured attributes attached to this variant for the given dimension.
 
-    def _variant_matches_dimension(self, product: Product, variant: ProductVariant, dimension: str) -> bool:
-        option_parts = self._option_type_parts(variant.option_type or product.option_name)
-        return dimension.lower() in option_parts
+        Falls back to live tokenizing of option_label when no attributes have been
+        attached yet (e.g. legacy data not yet backfilled).
+        """
+        names = {a.name for a in variant.attributes.all() if a.kind == dimension}
+        if names:
+            return names
+        return set(normalize_tokens(variant.option_label or "", dimension))
 
     def _product_matches_dimension(self, product: Product, dimension: str, value: str) -> bool:
-        desired = value.strip().casefold()
+        desired = value.strip()
         if not desired:
             return True
-
         for variant in getattr(product, "active_variants", []):
-            label = (variant.option_label or "").strip()
-            if not label:
-                continue
-            if self._variant_matches_dimension(product, variant, dimension) and label.casefold() == desired:
+            if desired in self._variant_attribute_names(variant, dimension):
                 return True
-
-        fallback_value = getattr(product, dimension.lower(), "").strip()
-        return bool(fallback_value and fallback_value.casefold() == desired)
+        fallback_value = getattr(product, dimension, "").strip()
+        if fallback_value and desired in normalize_tokens(fallback_value, dimension):
+            return True
+        return False
 
     def _collect_dimension_options(self, products: list[Product], dimension: str) -> list[str]:
-        options_by_key: dict[str, str] = {}
-
+        seen: set[str] = set()
+        options: list[str] = []
         for product in products:
             for variant in getattr(product, "active_variants", []):
-                label = (variant.option_label or "").strip()
-                if not label or not self._variant_matches_dimension(product, variant, dimension):
-                    continue
-                options_by_key.setdefault(label.casefold(), label)
+                for name in self._variant_attribute_names(variant, dimension):
+                    if name not in seen:
+                        seen.add(name)
+                        options.append(name)
+            for name in normalize_tokens(getattr(product, dimension, "") or "", dimension):
+                if name not in seen:
+                    seen.add(name)
+                    options.append(name)
 
-            fallback_value = getattr(product, dimension.lower(), "").strip()
-            if fallback_value:
-                options_by_key.setdefault(fallback_value.casefold(), fallback_value)
-
-        return [options_by_key[key] for key in sorted(options_by_key)]
+        if dimension == "size":
+            options.sort(key=lambda t: (SIZE_ORDER.get(t, 99), t.casefold()))
+        else:
+            options.sort(key=str.casefold)
+        return options
 
     def get(self, request):
         qs = _storefront_product_queryset().order_by("title")
@@ -719,3 +828,40 @@ class ReviewSubmitView(View):
             return JsonResponse({"ok": True, "message": msg})
         messages.success(request, msg)
         return redirect("storefront:product_detail", slug=slug)
+
+
+class ContactView(View):
+    template_name = "storefront/contact.html"
+
+    def get(self, request):
+        from .forms import ContactForm
+        return render(request, self.template_name, {"form": ContactForm()})
+
+    def post(self, request):
+        from .forms import ContactForm
+        from django.core.mail import send_mail
+        from django.conf import settings
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            body = (
+                f"Name: {d['name']}\n"
+                f"Email: {d['email']}\n"
+                f"Phone: {d.get('phone') or '—'}\n\n"
+                f"{d['message']}"
+            )
+            try:
+                from django.core.mail import EmailMessage
+                msg = EmailMessage(
+                    subject=f"[Lora's Treasures] Message from {d['name']}",
+                    body=body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=["germanmelnik78@gmail.com"],
+                    reply_to=[f"{d['name']} <{d['email']}>"],
+                )
+                msg.send(fail_silently=False)
+            except Exception:
+                pass
+            messages.success(request, "Thanks for reaching out — we'll get back to you within 1–2 business days.")
+            return redirect("storefront:contact")
+        return render(request, self.template_name, {"form": form})

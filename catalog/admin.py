@@ -2,12 +2,22 @@ from django.contrib import admin
 
 from inventory.models import InventoryItem
 
-from .models import Category, Product, ProductImage, ProductVariant, Review, StockAlert, Supplier
+from .models import (
+    Category,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Review,
+    StockAlert,
+    Supplier,
+    VariantAttribute,
+)
 
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "updated_at")
+    list_display = ("name", "slug", "display_order", "updated_at")
+    list_editable = ("display_order",)
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
 
@@ -33,11 +43,33 @@ class ProductImageAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(VariantAttribute)
+class VariantAttributeAdmin(admin.ModelAdmin):
+    list_display = ("kind", "name", "display_order", "variant_count")
+    list_filter = ("kind",)
+    search_fields = ("name",)
+    list_editable = ("display_order",)
+    ordering = ("kind", "display_order", "name")
+
+    @admin.display(description="Variants")
+    def variant_count(self, obj):
+        return obj.variants.count()
+
+
 class ProductVariantInline(admin.TabularInline):
     model = ProductVariant
     extra = 0
     fields = ["sku", "price", "option_label", "option_type", "is_active", "is_default"]
     show_change_link = True
+
+
+@admin.register(ProductVariant)
+class ProductVariantAdmin(admin.ModelAdmin):
+    list_display = ("sku", "product", "option_label", "option_type", "is_active", "is_default")
+    list_filter = ("is_active", "is_default", "attributes__kind")
+    search_fields = ("sku", "option_label", "product__title")
+    filter_horizontal = ("attributes",)
+    autocomplete_fields = ("product",)
 
 
 class InventoryItemInline(admin.StackedInline):
@@ -58,6 +90,7 @@ class ProductAdmin(admin.ModelAdmin):
         "status",
         "category",
         "supplier",
+        "is_featured",
         "is_one_of_a_kind",
         "quantity_available",
         "low_stock_threshold",
@@ -65,7 +98,8 @@ class ProductAdmin(admin.ModelAdmin):
         "cost",
         "price",
     )
-    list_filter = ("status", "category", "supplier", "is_one_of_a_kind")
+    list_editable = ("is_featured",)
+    list_filter = ("status", "category", "supplier", "is_featured", "is_one_of_a_kind")
     search_fields = (
         "title",
         "sku",

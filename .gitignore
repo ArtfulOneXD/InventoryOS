@@ -22,3 +22,9 @@ staticfiles/
 # Mac/Linux
 .DS_Store
 .gstack/
+
+# Shopify theme export
+theme_export__*/
+
+# Local images folder
+images/

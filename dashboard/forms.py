@@ -199,3 +199,32 @@ class RecordSaleForm(forms.Form):
     def _variant_label(variant):
         label = variant.option_label or "default"
         return f"{variant.product.title} — {label} ({variant.sku}, stock: {variant.available_stock})"
+
+
+class SiteSettingsForm(forms.ModelForm):
+    class Meta:
+        from core.models import SiteSettings
+        model = SiteSettings
+        fields = [
+            "banner_enabled", "banner_text", "banner_color", "banner_text_color",
+            "hero_heading", "hero_subtext", "hero_cta_text",
+            "hero_bg_image", "hero_overlay_opacity",
+            "home_page_size", "home_max_custom_orders",
+        ]
+        fields = [
+            "banner_enabled", "banner_text", "banner_color", "banner_text_color",
+            "hero_heading", "hero_subtext", "hero_cta_text", "hero_overlay_opacity",
+            "home_page_size", "home_max_custom_orders",
+        ]
+        widgets = {
+            "banner_text":       forms.TextInput(attrs={"class": "form-control"}),
+            "banner_color":      forms.TextInput(attrs={"type": "color", "class": "form-control form-control-color"}),
+            "banner_text_color": forms.TextInput(attrs={"type": "color", "class": "form-control form-control-color"}),
+            "banner_enabled":    forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "hero_heading":      forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+            "hero_subtext":      forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+            "hero_cta_text":     forms.TextInput(attrs={"class": "form-control"}),
+            "hero_overlay_opacity": forms.NumberInput(attrs={"step": "0.05", "min": "0", "max": "1", "class": "form-control"}),
+            "home_page_size":    forms.NumberInput(attrs={"class": "form-control", "min": "1", "max": "48"}),
+            "home_max_custom_orders": forms.NumberInput(attrs={"class": "form-control", "min": "0"}),
+        }

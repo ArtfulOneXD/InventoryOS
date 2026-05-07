@@ -23,6 +23,8 @@ urlpatterns = [
     path("orders/<str:order_number>/refund/", views.OrderIssueRefundView.as_view(), name="order_issue_refund"),
     # Analytics
     path("analytics/", views.AnalyticsView.as_view(), name="analytics"),
+    # Storefront settings
+    path("storefront/", views.StorefrontSettingsView.as_view(), name="storefront_settings"),
     # Product images
     path("products/<uuid:pk>/images/upload/", views.ProductImageUploadView.as_view(), name="product_image_upload"),
     path("products/<uuid:pk>/images/reorder/", views.ProductImageReorderView.as_view(), name="product_image_reorder"),
