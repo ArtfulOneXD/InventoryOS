@@ -184,11 +184,11 @@
                     {% endif %}
                 </div>
 
-                <div class="p-4">
-                    <p class="text-[11px] font-medium text-stone-400 uppercase tracking-wider mb-1">{{ product.category.name|default:"" }}</p>
-                    <p class="text-sm font-medium text-stone-900 leading-snug mb-1.5">{{ product.title }}</p>
+                <div class="p-4 pb-5">
+                    <p class="text-[10px] font-medium text-stone-400 uppercase tracking-widest mb-1.5">{{ product.category.name|default:"" }}</p>
+                    <p class="text-sm font-medium text-stone-800 leading-snug mb-3">{{ product.title }}</p>
                     {% include "storefront/_rating_summary.html" with product=product %}
-                    <p class="text-sm font-semibold text-stone-900">${{ product.price }}</p>
+                    <p class="text-base font-semibold text-stone-900">${{ product.price }}</p>
                 </div>
             </a>
             {% endfor %}

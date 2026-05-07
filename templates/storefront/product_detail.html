@@ -498,10 +498,10 @@
                     <span class="absolute top-2 left-2 px-2 py-0.5 bg-stone-900/75 text-white text-[10px] font-medium rounded tracking-wide backdrop-blur-sm">Sold Out</span>
                     {% endif %}
                 </div>
-                <div class="p-3.5">
-                    <p class="text-sm font-medium text-stone-900 leading-snug mb-1">{{ rp.title }}</p>
+                <div class="p-3.5 pb-4">
+                    <p class="text-sm font-medium text-stone-800 leading-snug mb-2">{{ rp.title }}</p>
                     {% include "storefront/_rating_summary.html" with product=rp %}
-                    <p class="text-sm font-semibold text-stone-900">${{ rp.price }}</p>
+                    <p class="text-base font-semibold text-stone-900">${{ rp.price }}</p>
                 </div>
             </a>
             {% endfor %}
