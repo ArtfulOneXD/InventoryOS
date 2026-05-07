@@ -31,3 +31,4 @@ images/
 
 # Node (Tailwind build tooling)
 node_modules/
+design-audit-*/
